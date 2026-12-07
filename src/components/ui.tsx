@@ -1,0 +1,330 @@
+import { useEffect, type ComponentProps, type ReactNode } from 'react'
+import { cva, type VariantProps } from 'class-variance-authority'
+import { X } from 'lucide-react'
+import { cn, initials } from '@/lib/utils'
+
+const buttonStyles = cva(
+  'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2',
+  {
+    variants: {
+      variant: {
+        primary: 'bg-brand-600 text-white hover:bg-brand-700',
+        secondary: 'border border-ink-300 bg-white text-ink-800 hover:bg-canvas',
+        ghost: 'text-ink-600 hover:bg-ink-300/25 hover:text-ink-900',
+        danger: 'bg-[#dc2626] text-white hover:bg-[#b91c1c]',
+        link: 'text-brand-700 underline-offset-4 hover:underline',
+      },
+      size: {
+        sm: 'h-8 px-3 text-xs',
+        md: 'h-10 px-4 text-sm',
+        lg: 'h-11 px-5 text-sm',
+        icon: 'h-9 w-9',
+      },
+    },
+    defaultVariants: { variant: 'primary', size: 'md' },
+  },
+)
+
+export function Button({
+  className,
+  variant,
+  size,
+  ...props
+}: ComponentProps<'button'> & VariantProps<typeof buttonStyles>) {
+  return <button className={cn(buttonStyles({ variant, size }), className)} {...props} />
+}
+
+export function Input({ className, ...props }: ComponentProps<'input'>) {
+  return (
+    <input
+      className={cn(
+        'h-10 w-full rounded-lg border border-ink-300 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-canvas',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      className={cn(
+        'w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function Select({ className, children, ...props }: ComponentProps<'select'>) {
+  return (
+    <select
+      className={cn(
+        'h-10 w-full rounded-lg border border-ink-300 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </select>
+  )
+}
+
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+  htmlFor,
+}: {
+  label: string
+  hint?: string
+  error?: string
+  children: ReactNode
+  htmlFor?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="text-sm font-medium text-ink-800">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="text-xs text-[#dc2626]">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-ink-500">{hint}</p>
+      ) : null}
+    </div>
+  )
+}
+
+export function Card({ className, ...props }: ComponentProps<'div'>) {
+  return <div className={cn('rounded-card border border-ink-300/70 bg-white shadow-card', className)} {...props} />
+}
+
+export function Badge({
+  tone = 'neutral',
+  className,
+  ...props
+}: ComponentProps<'span'> & {
+  tone?: 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'
+}) {
+  const tones: Record<string, string> = {
+    neutral: 'bg-ink-300/30 text-ink-600',
+    brand: 'bg-brand-100 text-brand-700',
+    success: 'bg-emerald-100 text-emerald-700',
+    warning: 'bg-amber-100 text-amber-800',
+    danger: 'bg-red-100 text-red-700',
+    info: 'bg-blue-100 text-blue-700',
+  }
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        tones[tone],
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function Avatar({
+  name,
+  color = '#0e7c66',
+  size = 36,
+  className,
+}: {
+  name: string
+  color?: string
+  size?: number
+  className?: string
+}) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white', className)}
+      style={{ width: size, height: size, backgroundColor: color, fontSize: size * 0.34 }}
+      aria-hidden="true"
+    >
+      {initials(name)}
+    </span>
+  )
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
+        checked ? 'bg-brand-600' : 'bg-ink-300',
+      )}
+    >
+      <span
+        className={cn(
+          'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
+          checked ? 'translate-x-5' : 'translate-x-0.5',
+        )}
+      />
+    </button>
+  )
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  width = 'max-w-lg',
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  description?: string
+  children?: ReactNode
+  footer?: ReactNode
+  width?: string
+}) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [open, onClose])
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
+      <button aria-label="Fechar" className="absolute inset-0 bg-ink-900/40" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cn('relative w-full animate-fade-up rounded-t-2xl bg-white shadow-float sm:rounded-2xl', width)}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-ink-300/70 p-5">
+          <div>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {description ? <p className="mt-1 text-sm text-ink-500">{description}</p> : null}
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fechar">
+            <X size={18} />
+          </Button>
+        </div>
+        <div className="max-h-[70vh] overflow-y-auto p-5">{children}</div>
+        {footer ? <div className="flex justify-end gap-2 border-t border-ink-300/70 p-4">{footer}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon?: ReactNode
+  title: string
+  description: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-ink-300 bg-white/60 px-6 py-14 text-center">
+      {icon ? <div className="mb-3 text-brand-600">{icon}</div> : null}
+      <h3 className="text-base font-semibold">{title}</h3>
+      <p className="mt-1 max-w-sm text-sm text-ink-500">{description}</p>
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
+  )
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn('animate-pulse rounded-md bg-ink-300/40', className)} />
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string
+  description?: string
+  actions?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {description ? <p className="mt-1 text-sm text-ink-500">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  )
+}
+
+export function StatCard({
+  label,
+  value,
+  change,
+  suffix,
+}: {
+  label: string
+  value: number
+  change: number
+  suffix?: string
+}) {
+  const positive = change >= 0
+  return (
+    <Card className="p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</p>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <p className="text-2xl font-semibold tabular-nums">
+          {new Intl.NumberFormat('pt-BR', { notation: value > 9999 ? 'compact' : 'standard' }).format(value)}
+          {suffix ? <span className="ml-1 text-sm font-normal text-ink-500">{suffix}</span> : null}
+        </p>
+        <span
+          className={cn(
+            'rounded-full px-2 py-0.5 text-[11px] font-medium',
+            positive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700',
+          )}
+        >
+          {positive ? '+' : ''}
+          {change.toFixed(1).replace('.', ',')}%
+        </span>
+      </div>
+    </Card>
+  )
+}
+
+export function Progress({ value, tone = 'brand' }: { value: number; tone?: 'brand' | 'warning' | 'danger' }) {
+  const colors = { brand: 'bg-brand-600', warning: 'bg-amber-500', danger: 'bg-red-500' }
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-300/40" role="progressbar" aria-valuenow={value}>
+      <div className={cn('h-full rounded-full transition-all', colors[tone])} style={{ width: `${Math.min(value, 100)}%` }} />
+    </div>
+  )
+}
