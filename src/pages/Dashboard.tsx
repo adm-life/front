@@ -170,7 +170,9 @@ export function Dashboard() {
               <h2 className="text-base font-semibold">Gastos por categoria</h2>
               <p className="text-xs text-ink-500">{monthLabel(month)} · apenas despesas pagas</p>
             </div>
-            <Badge tone="brand">{byCategory.length} categorias</Badge>
+            <Badge tone="brand">
+              {byCategory.length} {byCategory.length === 1 ? 'categoria' : 'categorias'}
+            </Badge>
           </div>
 
           {byCategory.length === 0 ? (

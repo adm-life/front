@@ -182,8 +182,8 @@ export function Transactions() {
       </div>
 
       <Card className="p-3">
-        <div className="grid gap-2 lg:grid-cols-[1fr_150px_150px_170px_130px_auto]">
-          <div className="relative">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(180px,1fr)_152px_162px_195px_155px_auto]">
+          <div className="relative sm:col-span-2 lg:col-span-1 xl:col-span-1">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
             <Input
               className="pl-9"

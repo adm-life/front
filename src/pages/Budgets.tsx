@@ -173,9 +173,15 @@ export function Budgets() {
         <StatCard label="Usado" value={formatCurrency(totalSpent)} tone={totalSpent > totalLimit ? 'danger' : 'warning'} />
         <StatCard
           label="Disponível"
-          value={formatCurrency(Math.max(0, totalLimit - totalSpent))}
-          tone="success"
-          hint={totalLimit > 0 ? `${((totalSpent / totalLimit) * 100).toFixed(0)}% do total` : 'Crie seu primeiro teto'}
+          value={formatCurrency(totalLimit - totalSpent)}
+          tone={totalLimit - totalSpent < 0 ? 'danger' : 'success'}
+          hint={
+            totalLimit > 0
+              ? totalLimit - totalSpent < 0
+                ? `Teto estourado em ${formatCurrency(Math.abs(totalLimit - totalSpent))}`
+                : `${((totalSpent / totalLimit) * 100).toFixed(0)}% do total`
+              : 'Crie seu primeiro teto'
+          }
         />
       </div>
 

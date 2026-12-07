@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Coins, LineChart as LineChartIcon, Percent, Sparkles, TrendingUp, Wallet } from 'lucide-react'
 import {
@@ -52,6 +52,16 @@ export function Projections() {
   const selicRate = selic?.latest?.value ?? 10
   const ipcaRate = (ipca?.series ? annualFromMonthlySeries(ipca.series) : null) ?? 4.5
   const effectiveRate = annualRate ? toNumber(annualRate) : selicRate
+
+  // Preenche a taxa com a Selic vigente uma única vez, para o campo não parecer bloqueado.
+  const seededRate = useRef(false)
+  useEffect(() => {
+    if (seededRate.current) return
+    if (!selic?.latest) return
+    const latest = selic.latest.value
+    seededRate.current = true
+    setAnnualRate((current) => (current ? current : String(latest)))
+  }, [selic])
 
   const months = Math.min(720, Math.max(1, Math.round(toNumber(years) * 12)))
   const monthlyContribution = frequency === 'monthly' ? toNumber(contribution) : toNumber(contribution) / 12
@@ -207,7 +217,7 @@ export function Projections() {
         </Card>
 
         <div className="space-y-4 lg:col-span-2">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <StatCard
               label="Total projetado"
               value={formatCurrency(mode === 'goal' ? activeSeries[activeSeries.length - 1]?.balance ?? 0 : finalBalance)}

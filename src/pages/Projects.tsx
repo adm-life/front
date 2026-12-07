@@ -336,7 +336,7 @@ export function Projects() {
                             ) : null}
                             {column.status === 'doing' ? (
                               <button
-                                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-brand-700 hover:underline"
+                                className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-brand-700 hover:underline"
                                 onClick={() => moveTask.mutate({ task, status: 'done' })}
                               >
                                 <CheckCircle2 size={11} /> Concluir

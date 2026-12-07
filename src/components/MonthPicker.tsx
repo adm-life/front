@@ -21,10 +21,12 @@ export function MonthPicker({
           type="month"
           value={month}
           onChange={(event) => event.target.value && onChange(event.target.value)}
-          className="h-8 w-[150px] cursor-pointer rounded-md bg-transparent px-1 text-center text-sm font-medium text-ink-800 focus:outline-none"
+          className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
           aria-label="Selecionar mês"
         />
-        <span className="sr-only">{monthLabel(month)}</span>
+        <span className="pointer-events-none grid h-8 w-[168px] place-items-center rounded-md text-center text-sm font-medium text-ink-800 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500">
+          {monthLabel(month)}
+        </span>
       </div>
       <Button
         variant="ghost"

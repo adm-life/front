@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Calculator,
@@ -59,6 +59,16 @@ export function Simulators() {
 
   const selicRate = selic?.latest?.value ?? 10
   const effectiveInvestmentRate = investmentRate ? toNumber(investmentRate) : selicRate
+
+  // Preenche o rendimento com a Selic vigente uma única vez (campo continua editável).
+  const seededRate = useRef(false)
+  useEffect(() => {
+    if (seededRate.current) return
+    if (!selic?.latest) return
+    const latest = selic.latest.value
+    seededRate.current = true
+    setInvestmentRate((current) => (current ? current : String(latest)))
+  }, [selic])
 
   const principal = Math.max(0, toNumber(assetValue) - toNumber(downPayment))
   const term = Math.min(600, Math.max(1, Math.round(toNumber(months))))
@@ -233,7 +243,7 @@ export function Simulators() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <XAxis dataKey="month" domain={[0, term]} tickCount={7} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                   <YAxis
                     tickLine={false}
                     axisLine={false}
@@ -258,7 +268,7 @@ export function Simulators() {
               <h2 className="text-base font-semibold">Parcelas — {method.toUpperCase()}</h2>
               <Badge tone="neutral">{term} meses</Badge>
             </div>
-            <div className="scrollbar-thin max-h-[320px] overflow-auto">
+            <div className="scrollbar-thin max-h-[420px] overflow-auto">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-canvas text-xs uppercase tracking-wide text-ink-500">
                   <tr>
@@ -284,7 +294,7 @@ export function Simulators() {
             </div>
             {term > 18 ? (
               <p className="border-t border-ink-300/60 px-4 py-2 text-[11px] text-ink-400">
-                Mostrando as 12 primeiras e as 6 últimas parcelas de {term}.
+                Role a tabela para ver todas as {term} parcelas — resumo com as 12 primeiras e as 6 últimas.
               </p>
             ) : null}
           </Card>
@@ -369,15 +379,15 @@ export function Simulators() {
               </div>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg bg-white/70 p-3">
+                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
                   <p className="text-xs text-ink-500">À vista com desconto</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.cashWithDiscount)}</p>
                 </div>
-                <div className="rounded-lg bg-white/70 p-3">
+                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
                   <p className="text-xs text-ink-500">Parcela</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.installmentValue)}</p>
                 </div>
-                <div className="rounded-lg bg-white/70 p-3">
+                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
                   <p className="text-xs text-ink-500">Valor presente das parcelas</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.presentValueInstallments)}</p>
                 </div>
@@ -407,11 +417,18 @@ export function Simulators() {
 
             <Card className="p-5">
               <h2 className="text-base font-semibold">Se você investir o valor à vista</h2>
-              <p className="mt-2 text-sm text-ink-600">
-                Em {Math.max(1, Math.round(toNumber(installments)))} meses, a vantagem de parcelar pode chegar a{' '}
-                <strong className="text-brand-700">{formatCurrency(comparison.futureValueIfInvested)}</strong> em valor
-                futuro — desde que você efetivamente invista a diferença em vez de gastá-la.
-              </p>
+              {comparison.advantage > 0 ? (
+                <p className="mt-2 text-sm text-ink-600">
+                  Em {Math.max(1, Math.round(toNumber(installments)))} meses, a vantagem de parcelar pode chegar a{' '}
+                  <strong className="text-brand-700">{formatCurrency(comparison.futureValueIfInvested)}</strong> em valor
+                  futuro — desde que você efetivamente invista a diferença em vez de gastá-la.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-ink-600">
+                  Neste cenário, o desconto à vista já é maior que o rendimento estimado. Investir a diferença não
+                  compensa o desconto perdido, então pagar à vista com desconto é a melhor escolha.
+                </p>
+              )}
             </Card>
           </div>
         </div>
