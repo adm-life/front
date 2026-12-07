@@ -1,394 +1,591 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
-  Building2,
-  CreditCard,
-  Instagram,
-  Plug,
-  ShieldCheck,
-  Tags,
+  AlertTriangle,
+  ArrowLeftRight,
+  CalendarDays,
+  Coins,
+  Landmark,
+  Lock,
+  Palette,
+  Pencil,
+  Plus,
+  Tag,
   Trash2,
   UserRound,
-  Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuth } from '@/stores/auth'
 import { api } from '@/lib/api'
-import { Badge, Button, Card, Field, Input, PageHeader, Progress, Select, Switch } from '@/components/ui'
-import { cn } from '@/lib/utils'
+import { formatDate, formatPercent } from '@/lib/format'
+import { annualFromMonthlySeries } from '@/lib/finance'
+import { useAuth } from '@/stores/auth'
+import type { Bucket, Category, TransactionType } from '@/types'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Segmented,
+  Select,
+} from '@/components/ui'
 
-const tabs = [
-  { path: '/settings', label: 'Perfil', icon: UserRound, end: true },
-  { path: '/settings/workspace', label: 'Workspace', icon: Building2 },
-  { path: '/settings/team', label: 'Equipe', icon: Users },
-  { path: '/settings/instagram', label: 'Instagram', icon: Instagram },
-  { path: '/settings/tags', label: 'Tags e campos', icon: Tags },
-  { path: '/settings/integrations', label: 'Integrações', icon: Plug },
-  { path: '/settings/billing', label: 'Plano e cobrança', icon: CreditCard },
-]
+type Tab = 'profile' | 'security' | 'categories' | 'account'
 
-function Panel({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <Card className="p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {description ? <p className="mt-0.5 text-xs text-ink-500">{description}</p> : null}
-      <div className="mt-4 space-y-4">{children}</div>
-    </Card>
-  )
+const BUCKET_LABELS: Record<Bucket, string> = {
+  needs: 'Necessidades (50%)',
+  wants: 'Desejos (30%)',
+  savings: 'Poupança e dívidas (20%)',
 }
 
 export function Settings() {
-  const location = useLocation()
-  const user = useAuth((state) => state.user)
-  const workspace = useAuth((state) => state.workspace)
-  const [quietHours, setQuietHours] = useState(true)
-  const [autoAssign, setAutoAssign] = useState(false)
-  const [newTag, setNewTag] = useState('')
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: api.listTags })
+  const { user, updateUser, logout } = useAuth()
+  const [tab, setTab] = useState<Tab>('profile')
 
-  const createTag = useMutation({
-    mutationFn: (name: string) => api.createTag(name),
+  const [name, setName] = useState(user?.name ?? '')
+  const [profileError, setProfileError] = useState('')
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+
+  const [categoryModal, setCategoryModal] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryKind, setCategoryKind] = useState<TransactionType>('expense')
+  const [categoryBucket, setCategoryBucket] = useState<Bucket>('needs')
+  const [categoryColor, setCategoryColor] = useState('#0e7c66')
+  const [categoryError, setCategoryError] = useState('')
+  const [deletingCategory, setDeletingCategory] = useState<Category | null>(null)
+
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
+
+  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: api.categories.list })
+
+  const { data: selic } = useQuery({
+    queryKey: ['integrations', 'selic'],
+    queryFn: api.integrations.selic,
+    retry: 0,
+    staleTime: 30 * 60 * 1000,
+  })
+  const { data: ipca } = useQuery({
+    queryKey: ['integrations', 'ipca'],
+    queryFn: api.integrations.ipca,
+    retry: 0,
+    staleTime: 60 * 60 * 1000,
+  })
+  const { data: currency = [] } = useQuery({
+    queryKey: ['integrations', 'currency'],
+    queryFn: () => api.integrations.currency('USD-BRL,EUR-BRL'),
+    retry: 0,
+    staleTime: 10 * 60 * 1000,
+  })
+  const { data: holidays = [] } = useQuery({
+    queryKey: ['integrations', 'holidays'],
+    queryFn: () => api.integrations.holidays(new Date().getFullYear()),
+    retry: 0,
+    staleTime: 24 * 60 * 60 * 1000,
+  })
+
+  const ipcaAnnual = ipca?.series ? annualFromMonthlySeries(ipca.series) : null
+
+  const grouped = useMemo(
+    () => ({
+      income: categories.filter((category) => category.kind === 'income'),
+      expense: categories.filter((category) => category.kind === 'expense'),
+    }),
+    [categories],
+  )
+
+  useEffect(() => {
+    setName(user?.name ?? '')
+  }, [user?.name])
+
+  useEffect(() => {
+    if (!categoryModal) return
+    setCategoryError('')
+    if (editingCategory) {
+      setCategoryName(editingCategory.name)
+      setCategoryKind(editingCategory.kind)
+      setCategoryBucket(editingCategory.bucket)
+      setCategoryColor(editingCategory.color)
+    } else {
+      setCategoryName('')
+      setCategoryKind('expense')
+      setCategoryBucket('needs')
+      setCategoryColor('#0e7c66')
+    }
+  }, [categoryModal, editingCategory])
+
+  const profileMutation = useMutation({
+    mutationFn: () => api.users.updateMe({ name: name.trim() }),
+    onSuccess: (updated) => {
+      updateUser(updated)
+      toast.success('Perfil atualizado.')
+      setProfileError('')
+    },
+    onError: (error: Error) => setProfileError(error.message),
+  })
+
+  const passwordMutation = useMutation({
+    mutationFn: () => api.users.updatePassword({ currentPassword, newPassword }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tags'] })
-      setNewTag('')
-      toast.success('Etiqueta criada.')
+      toast.success('Senha atualizada.')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordError('')
+    },
+    onError: (error: Error) => setPasswordError(error.message),
+  })
+
+  const saveCategory = useMutation({
+    mutationFn: async () => {
+      if (categoryName.trim().length < 2) throw new Error('Informe o nome da categoria.')
+      if (editingCategory) {
+        return api.categories.update(editingCategory.id, {
+          name: categoryName.trim(),
+          bucket: categoryBucket,
+          color: categoryColor,
+        })
+      }
+      return api.categories.create({
+        name: categoryName.trim(),
+        kind: categoryKind,
+        bucket: categoryBucket,
+        color: categoryColor,
+      })
+    },
+    onSuccess: () => {
+      toast.success(editingCategory ? 'Categoria atualizada.' : 'Categoria criada.')
+      setCategoryModal(false)
+      setEditingCategory(null)
+      void queryClient.invalidateQueries({ queryKey: ['categories'] })
+      void queryClient.invalidateQueries({ queryKey: ['transactions'] })
+    },
+    onError: (error: Error) => setCategoryError(error.message),
+  })
+
+  const deleteCategory = useMutation({
+    mutationFn: (id: string) => api.categories.remove(id),
+    onSuccess: () => {
+      toast.success('Categoria removida.')
+      setDeletingCategory(null)
+      void queryClient.invalidateQueries({ queryKey: ['categories'] })
+      void queryClient.invalidateQueries({ queryKey: ['transactions'] })
     },
     onError: (error: Error) => toast.error(error.message),
   })
 
-  const deleteTag = useMutation({
-    mutationFn: (tagId: string) => api.deleteTag(tagId),
+  const deleteAccount = useMutation({
+    mutationFn: api.users.deleteMe,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tags'] })
-      toast.success('Etiqueta removida.')
+      toast.success('Conta removida. Até logo!')
+      logout()
+      navigate('/login', { replace: true })
     },
     onError: (error: Error) => toast.error(error.message),
   })
-
-  const activeTab = tabs.find((tab) => tab.path === location.pathname) ?? tabs[0]
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-4 lg:p-6">
-      <PageHeader title="Configurações" description="Conta, workspace, conexão e cobrança." />
+    <div className="space-y-5">
+      <PageHeader title="Configurações" description="Sua conta, suas categorias e os dados públicos que alimentam o painel." />
 
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-ink-300/70 bg-white p-1.5 shadow-card">
-        {tabs.map((tab) => (
-          <NavLink
-            key={tab.path}
-            to={tab.path}
-            end={tab.end}
-            className={({ isActive }) =>
-              cn(
-                'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors',
-                isActive ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-canvas',
-              )
-            }
+      <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Avatar name={user?.name ?? 'Conta'} size={44} />
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="font-semibold">{user?.name}</p>
+              {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
+            </div>
+            <p className="text-sm text-ink-500">{user?.email}</p>
+          </div>
+        </div>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'profile', label: 'Perfil' },
+            { value: 'security', label: 'Segurança' },
+            { value: 'categories', label: 'Categorias' },
+            { value: 'account', label: 'Conta' },
+          ]}
+        />
+      </Card>
+
+      {tab === 'profile' ? (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Card className="p-5 lg:col-span-2">
+            <div className="flex items-center gap-2">
+              <UserRound size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">Dados pessoais</h2>
+            </div>
+            <form
+              className="mt-4 space-y-4"
+              onSubmit={(event: FormEvent) => {
+                event.preventDefault()
+                setProfileError('')
+                profileMutation.mutate()
+              }}
+            >
+              <Field label="Nome" htmlFor="settings-name">
+                <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} required />
+              </Field>
+              <Field label="E-mail" hint="O e-mail é usado para login e não pode ser alterado aqui.">
+                <Input value={user?.email ?? ''} disabled />
+              </Field>
+              {profileError ? (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{profileError}</p>
+              ) : null}
+              <Button type="submit" disabled={profileMutation.isPending || name.trim() === user?.name}>
+                {profileMutation.isPending ? 'Salvando…' : 'Salvar alterações'}
+              </Button>
+            </form>
+          </Card>
+
+          <Card className="h-fit p-5">
+            <h2 className="text-base font-semibold">Privacidade</h2>
+            <ul className="mt-3 space-y-2 text-sm text-ink-600">
+              <li className="flex gap-2">
+                <Lock size={15} className="mt-0.5 shrink-0 text-brand-600" /> A API guarda apenas os números que você
+                cadastra.
+              </li>
+              <li className="flex gap-2">
+                <Coins size={15} className="mt-0.5 shrink-0 text-brand-600" /> Simulações, gráficos e exportações rodam
+                no navegador.
+              </li>
+              <li className="flex gap-2">
+                <ArrowLeftRight size={15} className="mt-0.5 shrink-0 text-brand-600" /> Extratos CSV são lidos localmente
+                antes de qualquer envio.
+              </li>
+            </ul>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'security' ? (
+        <Card className="max-w-xl p-5">
+          <div className="flex items-center gap-2">
+            <Lock size={18} className="text-brand-600" />
+            <h2 className="text-base font-semibold">Alterar senha</h2>
+          </div>
+          <form
+            className="mt-4 space-y-4"
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault()
+              setPasswordError('')
+              if (newPassword.length < 8) {
+                setPasswordError('A nova senha deve ter pelo menos 8 caracteres.')
+                return
+              }
+              if (newPassword !== confirmPassword) {
+                setPasswordError('As senhas não conferem.')
+                return
+              }
+              passwordMutation.mutate()
+            }}
           >
-            <tab.icon size={14} /> {tab.label}
-          </NavLink>
-        ))}
-      </div>
-
-      {activeTab.path === '/settings' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Seu perfil" description="Como você aparece para a equipe.">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Nome">
-                <Input defaultValue={user?.name ?? 'Ana Creator'} />
-              </Field>
-              <Field label="E-mail">
-                <Input defaultValue={user?.email ?? 'ana@directflow.app'} type="email" />
-              </Field>
-            </div>
-            <Field label="Fuso horário" hint="Usado em métricas e agendamentos.">
-              <Select defaultValue="America/Sao_Paulo">
-                <option value="America/Sao_Paulo">América/São Paulo (GMT-3)</option>
-                <option value="America/Manaus">América/Manaus (GMT-4)</option>
-                <option value="Europe/Lisbon">Europa/Lisboa</option>
-              </Select>
-            </Field>
-            <Button onClick={() => toast.success('Perfil salvo.')}>Salvar perfil</Button>
-          </Panel>
-
-          <Panel title="Segurança" description="Sessões e proteção da conta.">
-            <div className="flex items-center justify-between rounded-lg bg-canvas p-3">
-              <div>
-                <p className="text-sm font-medium">Autenticação em dois fatores</p>
-                <p className="text-xs text-ink-500">Recomendado para owner e admin.</p>
-              </div>
-              <Switch checked={false} onChange={() => toast.info('2FA estará disponível em breve.')} label="2FA" />
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-canvas p-3">
-              <div>
-                <p className="text-sm font-medium">Sessões ativas</p>
-                <p className="text-xs text-ink-500">Este navegador · São Paulo</p>
-              </div>
-              <Button variant="secondary" size="sm" onClick={() => toast.success('Outras sessões encerradas.')}>
-                Encerrar outras
-              </Button>
-            </div>
-          </Panel>
-        </div>
-      ) : null}
-
-      {activeTab.path === '/settings/workspace' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Dados do workspace">
-            <Field label="Nome">
-              <Input defaultValue={workspace?.name ?? 'Ana Creator'} />
-            </Field>
-            <Field label="Identificador (slug)" hint="Usado em links públicos.">
-              <Input defaultValue="ana-creator" />
-            </Field>
-            <Button onClick={() => toast.success('Workspace atualizado.')}>Salvar</Button>
-          </Panel>
-          <Panel title="Automação e horários" description="Regras aplicadas a todos os fluxos.">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Horário de silêncio</p>
-                <p className="text-xs text-ink-500">Não enviar mensagens automáticas entre 22h e 8h.</p>
-              </div>
-              <Switch checked={quietHours} onChange={setQuietHours} label="Horário de silêncio" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Início">
-                <Input type="time" defaultValue="22:00" disabled={!quietHours} />
-              </Field>
-              <Field label="Fim">
-                <Input type="time" defaultValue="08:00" disabled={!quietHours} />
-              </Field>
-            </div>
-            <Field label="Palavras de opt-out" hint="Separe por vírgula.">
-              <Input defaultValue="sair, parar, cancelar, stop" />
-            </Field>
-            <Button onClick={() => toast.success('Preferências salvas.')}>Salvar preferências</Button>
-          </Panel>
-        </div>
-      ) : null}
-
-      {activeTab.path === '/settings/team' ? (
-        <Panel title="Equipe" description="Quem pode acessar este workspace.">
-          <div className="flex items-center justify-between rounded-lg border border-ink-300/70 p-3">
-            <div className="flex items-center gap-3">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white">
-                {user?.name?.slice(0, 2).toUpperCase() ?? 'AN'}
-              </div>
-              <div>
-                <p className="text-sm font-medium">{user?.name ?? 'Ana Creator'}</p>
-                <p className="text-xs text-ink-500">{user?.email}</p>
-              </div>
-            </div>
-            <Badge tone="brand">Owner</Badge>
-          </div>
-          <div className="flex items-center justify-between rounded-lg border border-dashed border-ink-300 p-3">
-            <p className="text-sm text-ink-500">Convide um agente ou administrador.</p>
-            <Button size="sm" onClick={() => toast.info('Convites chegam na Fase 1 da API.')}>
-              Convidar
-            </Button>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Atribuição automática</p>
-              <p className="text-xs text-ink-500">Distribui novas conversas entre agentes online.</p>
-            </div>
-            <Switch checked={autoAssign} onChange={setAutoAssign} label="Atribuição automática" />
-          </div>
-        </Panel>
-      ) : null}
-
-      {activeTab.path === '/settings/instagram' ? (
-        <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
-          <Panel title="Conta conectada" description="Conexão oficial pela API da Meta.">
-            <div className="flex items-center gap-3 rounded-lg border border-ink-300/70 p-3">
-              <div className="grid h-11 w-11 place-items-center rounded-full bg-brand-600 font-semibold text-white">AC</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Ana Creator</p>
-                <p className="text-xs text-ink-500">@ana.creator · 48,2 mil seguidores</p>
-              </div>
-              <Badge tone="success">Conectada</Badge>
-            </div>
-            <div className="grid gap-2 text-xs sm:grid-cols-2">
-              {[
-                ['Token', 'SUAT · sem expiração'],
-                ['Webhooks', 'comments, messages, postbacks'],
-                ['Último evento', 'há 2 minutos'],
-                ['Permissões', '3 de 3'],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-lg bg-canvas p-2.5">
-                  <p className="text-ink-500">{label}</p>
-                  <p className="mt-0.5 font-medium">{value}</p>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => toast.success('Diagnóstico concluído: tudo certo.')}>
-                <ShieldCheck size={15} /> Rodar diagnóstico
-              </Button>
-              <Button variant="ghost" onClick={() => toast.info('Desconexão disponível na API.')}>
-                Desconectar
-              </Button>
-            </div>
-          </Panel>
-          <Panel title="Pré-requisitos" description="Checklist para receber eventos.">
-            {[
-              ['Conta profissional', true],
-              ['Conta pública', true],
-              ['Permissão de mensagens', true],
-              ['Permissão de comentários', true],
-              ['App em modo Live', true],
-              ['App Review (produção)', false],
-            ].map(([label, done]) => (
-              <div key={String(label)} className="flex items-center justify-between text-sm">
-                <span className="text-ink-600">{label}</span>
-                {done ? <Badge tone="success">OK</Badge> : <Badge tone="warning">Pendente</Badge>}
-              </div>
-            ))}
-          </Panel>
-        </div>
-      ) : null}
-
-      {activeTab.path === '/settings/tags' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title="Etiquetas" description="Organize contatos e conversas.">
-            {tags.map((tag) => (
-              <div key={tag.tagId} className="flex items-center justify-between rounded-lg border border-ink-300/70 px-3 py-2">
-                <span className="flex items-center gap-2 text-sm">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tag.color }} /> {tag.name}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="text-xs text-ink-400">{tag.count} contatos</span>
-                  <button
-                    className="rounded p-1 text-ink-400 hover:bg-red-50 hover:text-red-600"
-                    onClick={() => deleteTag.mutate(tag.tagId)}
-                    aria-label={`Excluir ${tag.name}`}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </span>
-              </div>
-            ))}
-            <div className="flex gap-2">
+            <Field label="Senha atual" htmlFor="current-password">
               <Input
-                value={newTag}
-                onChange={(event) => setNewTag(event.target.value)}
-                placeholder="Nova etiqueta"
-                className="h-9 text-xs"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && newTag.trim()) createTag.mutate(newTag.trim())
-                }}
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                required
               />
-              <Button
-                size="sm"
-                disabled={!newTag.trim() || createTag.isPending}
-                onClick={() => createTag.mutate(newTag.trim())}
-              >
-                Adicionar
-              </Button>
-            </div>
-          </Panel>
-          <Panel title="Campos personalizados" description="Dados extras coletados nas conversas.">
-            {[
-              ['email', 'texto'],
-              ['phone', 'texto'],
-              ['city', 'texto'],
-              ['lead_score', 'número'],
-            ].map(([key, type]) => (
-              <div key={key} className="flex items-center justify-between rounded-lg border border-ink-300/70 px-3 py-2">
-                <span className="text-sm">{key}</span>
-                <Badge tone="neutral">{type}</Badge>
-              </div>
-            ))}
-            <Button variant="secondary" onClick={() => toast.info('Novo campo disponível na Fase 3.')}>
-              Novo campo
+            </Field>
+            <Field label="Nova senha" htmlFor="new-password" hint="Mínimo de 8 caracteres.">
+              <Input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={8}
+                required
+              />
+            </Field>
+            <Field label="Confirmar nova senha" htmlFor="confirm-password">
+              <Input
+                id="confirm-password"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                minLength={8}
+                required
+              />
+            </Field>
+            {passwordError ? (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{passwordError}</p>
+            ) : null}
+            <Button type="submit" disabled={passwordMutation.isPending}>
+              {passwordMutation.isPending ? 'Salvando…' : 'Atualizar senha'}
             </Button>
-          </Panel>
-        </div>
+          </form>
+        </Card>
       ) : null}
 
-      {activeTab.path === '/settings/integrations' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[
-            ['Webhook de saída', 'Envie eventos para o seu CRM ou automação.', 'Ativo'],
-            ['Google Sheets', 'Salve leads em uma planilha automaticamente.', 'Conectar'],
-            ['Zapier / Make', 'Integre com milhares de apps.', 'Conectar'],
-            ['Assistente de IA', 'Responda dúvidas com a sua base de conhecimento.', 'Em breve'],
-          ].map(([title, text, status]) => (
-            <Card key={title} className="flex flex-col p-5">
-              <div className="flex items-center justify-between">
-                <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-700">
-                  <Plug size={18} />
-                </span>
-                <Badge tone={status === 'Ativo' ? 'success' : status === 'Em breve' ? 'neutral' : 'warning'}>{status}</Badge>
+      {tab === 'categories' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-ink-500">
+              A classificação 50-30-20 do painel usa o grupo de cada categoria.
+            </p>
+            <Button
+              onClick={() => {
+                setEditingCategory(null)
+                setCategoryModal(true)
+              }}
+            >
+              <Plus size={15} /> Nova categoria
+            </Button>
+          </div>
+
+          {(['expense', 'income'] as TransactionType[]).map((kind) => (
+            <Card key={kind} className="overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-ink-300/60 bg-canvas/60 px-4 py-2.5">
+                <Tag size={15} className="text-brand-600" />
+                <h2 className="text-sm font-semibold">{kind === 'expense' ? 'Despesas' : 'Receitas'}</h2>
+                <span className="text-xs text-ink-400">{grouped[kind].length}</span>
               </div>
-              <h3 className="mt-3 text-sm font-semibold">{title}</h3>
-              <p className="mt-1 flex-1 text-xs text-ink-500">{text}</p>
-              <Button variant="secondary" size="sm" className="mt-3" onClick={() => toast.info('Disponível na fase de integrações.')}>
-                Configurar
-              </Button>
+              {grouped[kind].length === 0 ? (
+                <p className="px-4 py-6 text-sm text-ink-500">Nenhuma categoria de {kind === 'expense' ? 'despesa' : 'receita'}.</p>
+              ) : (
+                <div className="divide-y divide-ink-300/40">
+                  {grouped[kind].map((category) => (
+                    <div key={category.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: category.color }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink-800">{category.name}</p>
+                        <p className="text-[11px] text-ink-400">
+                          {BUCKET_LABELS[category.bucket]}
+                          {category.isDefault ? ' · padrão' : ''}
+                        </p>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setEditingCategory(category)
+                            setCategoryModal(true)
+                          }}
+                          aria-label="Editar categoria"
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeletingCategory(category)}
+                          aria-label="Remover categoria"
+                        >
+                          <Trash2 size={15} className="text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           ))}
         </div>
       ) : null}
 
-      {activeTab.path === '/settings/billing' ? (
+      {tab === 'account' ? (
         <div className="space-y-4">
           <Card className="p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-ink-400">Plano atual</p>
-                <h2 className="mt-1 text-xl font-semibold">{workspace?.plan ?? 'Pro'}</h2>
-                <p className="text-xs text-ink-500">Renova em 03/01/2027 · R$ 69/mês</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => toast.info('Portal do cliente Stripe na fase de billing.')}>
-                  Gerenciar assinatura
-                </Button>
-                <Button onClick={() => toast.success('Compare os planos abaixo.')}>Fazer upgrade</Button>
-              </div>
+            <div className="flex items-center gap-2">
+              <Landmark size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">Dados públicos ao vivo</h2>
+              <Badge tone="success">BCB / BrasilAPI</Badge>
             </div>
-            <div className="mt-4 space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="text-ink-500">Mensagens automatizadas</span>
-                <span className="font-medium">16.000 / 20.000</span>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg bg-canvas p-3">
+                <p className="text-xs text-ink-500">Selic</p>
+                <p className="text-lg font-semibold">{selic?.latest ? formatPercent(selic.latest.value, 2) : '—'}</p>
+                <p className="text-[11px] text-ink-400">{selic?.latest ? formatDate(selic.latest.date) : 'indisponível'}</p>
               </div>
-              <Progress value={80} tone="warning" />
-              <p className="text-[11px] text-ink-400">Ao atingir o limite, as automações pausam — a inbox continua funcionando.</p>
+              <div className="rounded-lg bg-canvas p-3">
+                <p className="text-xs text-ink-500">IPCA (12 meses)</p>
+                <p className="text-lg font-semibold">{ipcaAnnual !== null ? formatPercent(ipcaAnnual, 2) : '—'}</p>
+                <p className="text-[11px] text-ink-400">{ipca?.latest ? formatDate(ipca.latest.date) : 'indisponível'}</p>
+              </div>
+              {currency.slice(0, 2).map((quote) => (
+                <div key={quote.pair} className="rounded-lg bg-canvas p-3">
+                  <p className="text-xs text-ink-500">{quote.pair}</p>
+                  <p className="text-lg font-semibold">
+                    {quote.bid.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                  </p>
+                  <p className={`text-[11px] ${quote.pctChange >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {quote.pctChange >= 0 ? '+' : ''}
+                    {quote.pctChange.toFixed(2)}% hoje
+                  </p>
+                </div>
+              ))}
             </div>
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-400">
+              <CalendarDays size={13} /> {holidays.length} feriados nacionais carregados para {new Date().getFullYear()}.
+            </p>
           </Card>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            {[
-              ['Free', 'R$ 0', ['1 conta IG', '500 contatos', '1.000 mensagens/mês']],
-              ['Pro', 'R$ 69', ['3 contas IG', '5.000 contatos', '20.000 mensagens/mês']],
-              ['Business', 'R$ 197', ['10 contas IG', '25.000 contatos', '100.000 mensagens/mês']],
-            ].map(([name, price, items]) => (
-              <Card
-                key={String(name)}
-                className={cn('p-5', name === 'Pro' ? 'border-brand-600 ring-2 ring-brand-600/10' : '')}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">{name}</h3>
-                  {name === 'Pro' ? <Badge tone="brand">Atual</Badge> : null}
-                </div>
-                <p className="mt-2 text-2xl font-semibold">
-                  {price}
-                  <span className="text-xs font-normal text-ink-500">/mês</span>
-                </p>
-                <ul className="mt-3 space-y-1.5 text-xs text-ink-600">
-                  {(items as string[]).map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-                <Button variant={name === 'Pro' ? 'secondary' : 'primary'} size="sm" className="mt-4 w-full">
-                  {name === 'Pro' ? 'Plano atual' : 'Escolher'}
-                </Button>
-              </Card>
-            ))}
-          </div>
+          <Card className="border-red-200 p-5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={18} className="text-red-600" />
+              <h2 className="text-base font-semibold text-red-700">Excluir conta</h2>
+            </div>
+            <p className="mt-2 text-sm text-ink-600">
+              Remove seu usuário, lançamentos, orçamentos, metas e projetos. Não é possível desfazer.
+            </p>
+            <Button variant="danger" className="mt-4" onClick={() => setDeleteAccountOpen(true)}>
+              <Trash2 size={15} /> Excluir minha conta
+            </Button>
+          </Card>
         </div>
       ) : null}
+
+      <Modal
+        open={categoryModal}
+        onClose={() => {
+          setCategoryModal(false)
+          setEditingCategory(null)
+        }}
+        title={editingCategory ? 'Editar categoria' : 'Nova categoria'}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCategoryModal(false)
+                setEditingCategory(null)
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="category-form" disabled={saveCategory.isPending}>
+              {saveCategory.isPending ? 'Salvando…' : 'Salvar'}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="category-form"
+          className="space-y-4"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault()
+            saveCategory.mutate()
+          }}
+        >
+          <Field label="Nome" htmlFor="category-name">
+            <Input
+              id="category-name"
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              placeholder="Ex.: Assinaturas, Academia…"
+              required
+            />
+          </Field>
+
+          {!editingCategory ? (
+            <Field label="Tipo">
+              <Select value={categoryKind} onChange={(event) => setCategoryKind(event.target.value as TransactionType)}>
+                <option value="expense">Despesa</option>
+                <option value="income">Receita</option>
+              </Select>
+            </Field>
+          ) : null}
+
+          <Field label="Grupo 50-30-20">
+            <Select value={categoryBucket} onChange={(event) => setCategoryBucket(event.target.value as Bucket)}>
+              <option value="needs">Necessidades (50%)</option>
+              <option value="wants">Desejos (30%)</option>
+              <option value="savings">Poupança e dívidas (20%)</option>
+            </Select>
+          </Field>
+
+          <Field label="Cor" htmlFor="category-color">
+            <div className="flex items-center gap-2">
+              <span className="grid h-10 w-10 place-items-center rounded-lg border border-ink-300 bg-white">
+                <span className="h-5 w-5 rounded-full" style={{ backgroundColor: categoryColor }} />
+              </span>
+              <Input
+                id="category-color"
+                type="color"
+                value={categoryColor}
+                onChange={(event) => setCategoryColor(event.target.value)}
+                className="h-10 w-16 cursor-pointer p-1"
+              />
+              <span className="inline-flex items-center gap-1 text-xs text-ink-400">
+                <Palette size={13} /> Usada nos gráficos
+              </span>
+            </div>
+          </Field>
+
+          {categoryError ? (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{categoryError}</p>
+          ) : null}
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deletingCategory)}
+        onClose={() => setDeletingCategory(null)}
+        title="Remover categoria"
+        description={deletingCategory ? `A categoria "${deletingCategory.name}" será removida.` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletingCategory(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => deletingCategory && deleteCategory.mutate(deletingCategory.id)}
+              disabled={deleteCategory.isPending}
+            >
+              Remover
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Lançamentos existentes que usam esta categoria precisam ser reclassificados antes da remoção.
+        </p>
+      </Modal>
+
+      <Modal
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        title="Excluir conta"
+        description="Todos os seus dados serão apagados permanentemente."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteAccountOpen(false)}>
+              Manter conta
+            </Button>
+            <Button variant="danger" onClick={() => deleteAccount.mutate()} disabled={deleteAccount.isPending}>
+              {deleteAccount.isPending ? 'Excluindo…' : 'Confirmar exclusão'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Esta ação é definitiva. Exporte seus lançamentos em Excel ou PDF antes de continuar, se precisar do histórico.
+        </p>
+      </Modal>
     </div>
   )
 }

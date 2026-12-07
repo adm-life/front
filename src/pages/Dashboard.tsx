@@ -1,242 +1,427 @@
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
-  ArrowUpRight,
-  CheckCircle2,
-  Circle,
-  ExternalLink,
-  MessageSquare,
+  AlertTriangle,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CalendarClock,
+  Download,
+  FileText,
   Plus,
-  Radar,
-  Workflow,
+  Scale,
+  Sparkles,
+  Wallet,
 } from 'lucide-react'
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
 import { api } from '@/lib/api'
-import { useAuth } from '@/stores/auth'
-import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from '@/components/ui'
-import { formatCompact, timeAgo } from '@/lib/format'
-
-const statusTone = { active: 'success', paused: 'warning', draft: 'neutral' } as const
-const statusLabel = { active: 'Ativa', paused: 'Pausada', draft: 'Rascunho' } as const
+import { addMonths, currentMonth, formatCurrency, formatDate, monthLabel, monthShortLabel } from '@/lib/format'
+import {
+  budgetProgress,
+  bucketSummary,
+  expensesByCategory,
+  monthlySeries,
+  summarize,
+} from '@/lib/finance'
+import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
+import { Badge, Button, Card, EmptyState, PageHeader, Progress, Skeleton, StatCard } from '@/components/ui'
+import { MonthPicker } from '@/components/MonthPicker'
 
 export function Dashboard() {
-  const navigate = useNavigate()
-  const user = useAuth((state) => state.user)
-  const workspace = useAuth((state) => state.workspace)
-  const onboardingDone = useAuth((state) => state.onboardingDone)
-  const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard })
+  const [month, setMonth] = useState(currentMonth())
 
-  const firstName = user?.name?.split(' ')[0] ?? 'Ana'
+  const { data: transactions = [], isLoading } = useQuery({
+    queryKey: ['transactions', month],
+    queryFn: () => api.transactions.list({ month }),
+  })
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: api.categories.list,
+  })
+
+  const { data: budgets = [] } = useQuery({
+    queryKey: ['budgets', month],
+    queryFn: () => api.budgets.list(month),
+  })
+
+  const range = useMemo(() => {
+    const start = `${addMonths(month, -5)}-01`
+    const end = `${addMonths(month, 1)}-01`
+    return { start, end }
+  }, [month])
+
+  const { data: rangeTransactions = [] } = useQuery({
+    queryKey: ['transactions-range', range.start, range.end],
+    queryFn: () => api.transactions.list({ startDate: range.start, endDate: range.end }),
+  })
+
+  const summary = useMemo(() => summarize(transactions), [transactions])
+  const byCategory = useMemo(() => expensesByCategory(transactions, categories), [transactions, categories])
+  const thermometer = useMemo(() => bucketSummary(transactions, categories), [transactions, categories])
+  const budgetRows = useMemo(() => budgetProgress(budgets, transactions), [budgets, transactions])
+  const alerts = budgetRows.filter((budget) => budget.level !== 'ok')
+  const pending = transactions.filter((transaction) => transaction.status === 'pending')
+
+  const series = useMemo(() => {
+    const points = monthlySeries(rangeTransactions)
+    const months: string[] = []
+    for (let index = 5; index >= 0; index -= 1) months.push(addMonths(month, -index))
+    return months.map((key) => {
+      const found = points.find((point) => point.month === key)
+      return {
+        month: monthShortLabel(key),
+        Receitas: found?.income ?? 0,
+        Despesas: found?.expense ?? 0,
+      }
+    })
+  }, [rangeTransactions, month])
+
+  const recent = [...transactions]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 7)
+
+  function handleExportXlsx() {
+    exportTransactionsToXlsx(transactions, month)
+  }
+
+  function handleExportPdf() {
+    exportReportPdf({ month, summary, transactions, byCategory, budgets: budgetRows })
+  }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-6">
+    <div className="space-y-6">
       <PageHeader
-        title={`Olá, ${firstName}`}
-        description={`Aqui está o resumo do ${workspace?.name ?? 'seu workspace'} nos últimos 14 dias.`}
+        title="Painel"
+        description="Sua visão do mês: o que entrou, o que saiu e para onde o dinheiro está indo."
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/inbox')}>
-              <MessageSquare size={16} /> Abrir inbox
+            <MonthPicker month={month} onChange={setMonth} />
+            <Button variant="secondary" size="md" onClick={handleExportXlsx} disabled={transactions.length === 0}>
+              <Download size={15} /> Excel
             </Button>
-            <Button onClick={() => navigate('/flows')}>
-              <Plus size={16} /> Nova automação
+            <Button variant="secondary" size="md" onClick={handleExportPdf} disabled={transactions.length === 0}>
+              <FileText size={15} /> PDF
             </Button>
+            <Link to="/lancamentos?novo=1">
+              <Button size="md">
+                <Plus size={15} /> Lançamento
+              </Button>
+            </Link>
           </>
         }
       />
 
-      {!onboardingDone ? (
-        <Card className="flex flex-col gap-3 border-brand-200 bg-brand-50/70 p-4 sm:flex-row sm:items-center">
-          <div className="flex flex-1 items-start gap-3">
-            <Radar size={20} className="mt-0.5 text-brand-700" />
-            <div>
-              <p className="text-sm font-medium text-brand-900">Finalize a configuração do seu workspace</p>
-              <p className="text-xs text-brand-800/80">Conecte o Instagram, escolha um template e publique a primeira automação.</p>
-            </div>
-          </div>
-          <Button size="sm" onClick={() => navigate('/onboarding')}>
-            Continuar configuração
-          </Button>
-        </Card>
-      ) : null}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-28" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Receitas pagas"
+            value={formatCurrency(summary.income)}
+            tone="success"
+            icon={<ArrowUpCircle size={16} />}
+            hint={`${summary.paidCount} lançamento(s) quitado(s)`}
+          />
+          <StatCard
+            label="Despesas pagas"
+            value={formatCurrency(summary.expense)}
+            tone="danger"
+            icon={<ArrowDownCircle size={16} />}
+            hint={summary.pendingExpense > 0 ? `${formatCurrency(summary.pendingExpense)} ainda pendente` : 'Tudo pago até agora'}
+          />
+          <StatCard
+            label="Saldo do mês"
+            value={formatCurrency(summary.balance)}
+            tone={summary.balance >= 0 ? 'brand' : 'danger'}
+            icon={<Wallet size={16} />}
+            hint={summary.balance >= 0 ? 'Sobrou para metas e projetos' : 'Atenção: gastos acima das receitas'}
+          />
+          <StatCard
+            label="Pendências"
+            value={String(summary.pendingCount)}
+            tone="warning"
+            icon={<CalendarClock size={16} />}
+            hint={`${formatCurrency(summary.pendingExpense)} em contas a pagar`}
+          />
+        </div>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {isLoading || !data
-          ? Array.from({ length: 4 }).map((_, index) => (
-              <Card key={index} className="p-4">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="mt-3 h-7 w-20" />
-              </Card>
-            ))
-          : data.kpis.map((kpi) => (
-              <StatCard key={kpi.label} label={kpi.label} value={kpi.value} change={kpi.change} suffix={kpi.suffix} />
-            ))}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold">Gastos por categoria</h2>
+              <p className="text-xs text-ink-500">{monthLabel(month)} · apenas despesas pagas</p>
+            </div>
+            <Badge tone="brand">{byCategory.length} categorias</Badge>
+          </div>
+
+          {byCategory.length === 0 ? (
+            <div className="mt-6">
+              <EmptyState
+                icon={<Sparkles size={22} />}
+                title="Nenhuma despesa paga neste mês"
+                description="Cadastre seus lançamentos para ver a distribuição por categoria."
+                action={
+                  <Link to="/lancamentos?novo=1">
+                    <Button size="sm">
+                      <Plus size={14} /> Adicionar lançamento
+                    </Button>
+                  </Link>
+                }
+              />
+            </div>
+          ) : (
+            <div className="mt-4 grid gap-2 md:grid-cols-2">
+              <div className="h-[260px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={byCategory}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={62}
+                      outerRadius={95}
+                      paddingAngle={2}
+                      stroke="none"
+                    >
+                      {byCategory.map((item) => (
+                        <Cell key={item.categoryId} fill={item.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="scrollbar-thin max-h-[260px] space-y-1.5 overflow-y-auto pr-1">
+                {byCategory.map((item) => (
+                  <div key={item.categoryId} className="flex items-center gap-2 text-sm">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="min-w-0 flex-1 truncate text-ink-600">{item.name}</span>
+                    <span className="tabular-nums text-ink-800">{formatCurrency(item.value)}</span>
+                    <span className="w-10 text-right text-xs tabular-nums text-ink-400">
+                      {item.share.toFixed(0)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <div className="flex items-center gap-2">
+            <Scale size={17} className="text-brand-600" />
+            <h2 className="text-base font-semibold">Termômetro 50-30-20</h2>
+          </div>
+          <p className="mt-1 text-xs text-ink-500">
+            {thermometer.income > 0
+              ? `Sobre a renda de ${formatCurrency(thermometer.income)} neste mês.`
+              : 'Sem receitas pagas: percentuais calculados sobre as despesas.'}
+          </p>
+
+          <div className="mt-5 space-y-4">
+            {thermometer.buckets.map((bucket) => {
+              const over = bucket.percentOfIncome > bucket.target
+              return (
+                <div key={bucket.bucket}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium text-ink-700">{bucket.label}</span>
+                    <span className="text-xs text-ink-500">
+                      meta {bucket.target}% ·{' '}
+                      <span className={over ? 'font-semibold text-red-600' : 'font-semibold text-brand-700'}>
+                        {bucket.percentOfIncome.toFixed(0)}%
+                      </span>
+                    </span>
+                  </div>
+                  <Progress
+                    value={(bucket.percentOfIncome / bucket.target) * 100}
+                    tone={over ? 'danger' : bucket.bucket === 'wants' ? 'accent' : 'brand'}
+                    className="mt-1.5 h-2"
+                  />
+                  <p className="mt-1 text-[11px] text-ink-400">{formatCurrency(bucket.amount)} no grupo</p>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-5 rounded-lg bg-canvas p-3 text-[11px] leading-relaxed text-ink-500">
+            Classificação automática pelas categorias. Ajuste o grupo em{' '}
+            <Link to="/configuracoes" className="font-medium text-brand-700 underline">
+              Categorias
+            </Link>
+            .
+          </div>
+        </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-        <Card className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold">Movimento da conta</h2>
-              <p className="text-xs text-ink-500">Contatos e cliques por dia</p>
-            </div>
-            <div className="flex gap-1 rounded-lg bg-canvas p-1 text-xs">
-              {['7 dias', '14 dias', '30 dias'].map((label, index) => (
-                <button
-                  key={label}
-                  className={`rounded-md px-2.5 py-1 ${index === 1 ? 'bg-white font-medium shadow-sm' : 'text-ink-500'}`}
-                >
-                  {label}
-                </button>
-              ))}
+              <h2 className="text-base font-semibold">Evolução dos últimos 6 meses</h2>
+              <p className="text-xs text-ink-500">Receitas e despesas pagas</p>
             </div>
           </div>
-
-          <div className="mt-4 h-[280px]">
-            {isLoading || !data ? (
-              <Skeleton className="h-full w-full" />
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.series} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="contacts" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0e7c66" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#0e7c66" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="clicks" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ff6b57" stopOpacity={0.22} />
-                      <stop offset="100%" stopColor="#ff6b57" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 10,
-                      border: '1px solid #e2e8f0',
-                      fontSize: 12,
-                      boxShadow: '0 8px 24px -12px rgba(15,23,42,.2)',
-                    }}
-                  />
-                  <Area type="monotone" dataKey="contatos" name="Contatos" stroke="#0e7c66" strokeWidth={2} fill="url(#contacts)" />
-                  <Area type="monotone" dataKey="cliques" name="Cliques" stroke="#ff6b57" strokeWidth={2} fill="url(#clicks)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
+          <div className="mt-4 h-[240px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={series} barGap={6}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fontSize: 11, fill: '#94a3b8' }}
+                  tickFormatter={(value) => new Intl.NumberFormat('pt-BR', { notation: 'compact' }).format(Number(value))}
+                  width={48}
+                />
+                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="Receitas" fill="#0e7c66" radius={[4, 4, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="Despesas" fill="#e9c46a" radius={[4, 4, 0, 0]} maxBarSize={34} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </Card>
 
         <div className="space-y-4">
           <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">Precisa de atenção</h2>
-              <Badge tone="warning">2 itens</Badge>
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={17} className={alerts.length > 0 ? 'text-amber-500' : 'text-ink-400'} />
+              <h2 className="text-base font-semibold">Alertas de orçamento</h2>
             </div>
-            <div className="mt-3 space-y-3">
-              {isLoading || !data
-                ? Array.from({ length: 2 }).map((_, index) => <Skeleton key={index} className="h-16 w-full" />)
-                : data.alerts.map((alert) => (
-                    <div key={alert.id} className="rounded-lg border border-ink-300/70 p-3">
-                      <div className="flex items-start gap-2">
-                        <span
-                          className={`mt-1 h-2 w-2 shrink-0 rounded-full ${alert.tone === 'warning' ? 'bg-amber-500' : 'bg-blue-500'}`}
-                        />
-                        <div>
-                          <p className="text-sm font-medium">{alert.title}</p>
-                          <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{alert.description}</p>
-                        </div>
-                      </div>
+            {alerts.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-500">
+                Nenhum teto em risco.{' '}
+                <Link to="/orcamentos" className="font-medium text-brand-700 underline">
+                  Definir orçamentos
+                </Link>
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {alerts.slice(0, 4).map((budget) => (
+                  <div key={budget.id}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="truncate font-medium text-ink-700">{budget.categoryName}</span>
+                      <Badge tone={budget.level === 'danger' ? 'danger' : 'warning'}>
+                        {budget.percent.toFixed(0)}%
+                      </Badge>
                     </div>
-                  ))}
-            </div>
-            <Button variant="link" size="sm" className="mt-2 px-0" onClick={() => navigate('/settings/billing')}>
-              Revisar agora <ArrowUpRight size={14} />
-            </Button>
+                    <Progress
+                      value={budget.percent}
+                      tone={budget.level === 'danger' ? 'danger' : 'warning'}
+                      className="mt-1.5"
+                    />
+                    <p className="mt-1 text-[11px] text-ink-400">
+                      {formatCurrency(budget.spent)} de {formatCurrency(budget.limitAmount)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card className="p-5">
-            <h2 className="text-base font-semibold">Checklist do workspace</h2>
-            <div className="mt-3 space-y-2 text-sm">
-              {[
-                ['Conta conectada', true],
-                ['Primeira automação publicada', true],
-                ['Equipe convidada', false],
-                ['Plano revisado', false],
-              ].map(([label, done]) => (
-                <div key={String(label)} className="flex items-center gap-2">
-                  {done ? <CheckCircle2 size={16} className="text-brand-600" /> : <Circle size={16} className="text-ink-300" />}
-                  <span className={done ? 'text-ink-600' : 'text-ink-400'}>{label}</span>
-                </div>
-              ))}
+            <div className="flex items-center gap-2">
+              <CalendarClock size={17} className="text-ink-500" />
+              <h2 className="text-base font-semibold">Contas pendentes</h2>
             </div>
+            {pending.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-500">Nada pendente neste mês. 👌</p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {pending.slice(0, 4).map((transaction) => (
+                  <div key={transaction.id} className="flex items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-ink-700">{transaction.title}</p>
+                      <p className="text-[11px] text-ink-400">{formatDate(transaction.date)}</p>
+                    </div>
+                    <span
+                      className={
+                        transaction.type === 'expense'
+                          ? 'tabular-nums text-red-600'
+                          : 'tabular-nums text-brand-700'
+                      }
+                    >
+                      {formatCurrency(transaction.amount)}
+                    </span>
+                  </div>
+                ))}
+                <Link to="/lancamentos" className="mt-2 inline-block text-xs font-medium text-brand-700 underline">
+                  Ver todos os lançamentos
+                </Link>
+              </div>
+            )}
           </Card>
         </div>
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between border-b border-ink-300/70 p-5">
-          <div>
-            <h2 className="text-base font-semibold">Automações com melhor desempenho</h2>
-            <p className="text-xs text-ink-500">Execuções nos últimos 30 dias</p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/flows')}>
-            Ver todas <ArrowUpRight size={14} />
-          </Button>
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-ink-300/60 px-5 py-3">
+          <h2 className="text-base font-semibold">Lançamentos recentes</h2>
+          <Link to="/lancamentos" className="text-xs font-medium text-brand-700 hover:underline">
+            Ver todos
+          </Link>
         </div>
-
-        {isLoading || !data ? (
-          <div className="space-y-3 p-5">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <Skeleton key={index} className="h-12 w-full" />
-            ))}
-          </div>
-        ) : data.topFlows.length === 0 ? (
+        {recent.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              icon={<Workflow size={24} />}
-              title="Nenhuma automação ainda"
-              description="Crie sua primeira automação e acompanhe o desempenho por aqui."
-              action={<Button onClick={() => navigate('/flows')}>Criar automação</Button>}
+              title="Seu mês está em branco"
+              description="Comece registrando uma receita ou despesa. Depois os gráficos se montam sozinhos."
+              action={
+                <Link to="/lancamentos?novo=1">
+                  <Button size="sm">
+                    <Plus size={14} /> Primeiro lançamento
+                  </Button>
+                </Link>
+              }
             />
           </div>
         ) : (
-          <div className="divide-y divide-ink-300/60">
-            {data.topFlows.map((flow) => (
-              <button
-                key={flow.id}
-                onClick={() => navigate(`/flows/${flow.id}`)}
-                className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-canvas"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-brand-700">
-                  <Workflow size={17} />
+          <div className="divide-y divide-ink-300/40">
+            {recent.map((transaction) => (
+              <div key={transaction.id} className="flex items-center gap-3 px-5 py-2.5">
+                <span
+                  className={`grid h-8 w-8 place-items-center rounded-lg ${
+                    transaction.type === 'income' ? 'bg-brand-100 text-brand-700' : 'bg-accent-100 text-accent-800'
+                  }`}
+                >
+                  {transaction.type === 'income' ? <ArrowUpCircle size={16} /> : <ArrowDownCircle size={16} />}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">{flow.name}</span>
-                    <Badge tone={statusTone[flow.status]}>{statusLabel[flow.status]}</Badge>
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-ink-500">{flow.trigger}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink-800">{transaction.title}</p>
+                  <p className="text-[11px] text-ink-400">
+                    {transaction.categoryName} · {formatDate(transaction.date)}
+                  </p>
+                </div>
+                <Badge tone={transaction.status === 'paid' ? 'success' : 'warning'}>
+                  {transaction.status === 'paid' ? 'Pago' : 'Pendente'}
+                </Badge>
+                <span
+                  className={`w-28 text-right text-sm font-medium tabular-nums ${
+                    transaction.type === 'income' ? 'text-brand-700' : 'text-red-600'
+                  }`}
+                >
+                  {transaction.type === 'income' ? '+' : '−'} {formatCurrency(transaction.amount)}
                 </span>
-                <span className="hidden text-right sm:block">
-                  <span className="block text-sm font-medium tabular-nums">{formatCompact(flow.runs)}</span>
-                  <span className="text-[11px] text-ink-400">execuções</span>
-                </span>
-                <span className="hidden text-right md:block">
-                  <span className="block text-sm font-medium tabular-nums">{formatCompact(flow.clicks)}</span>
-                  <span className="text-[11px] text-ink-400">cliques</span>
-                </span>
-                <span className="hidden w-24 text-right text-[11px] text-ink-400 lg:block">{timeAgo(flow.updatedAt)}</span>
-                <ExternalLink size={15} className="text-ink-400" />
-              </button>
+              </div>
             ))}
           </div>
         )}

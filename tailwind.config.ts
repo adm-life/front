@@ -18,9 +18,16 @@ export default {
           900: '#084138',
         },
         accent: {
-          400: '#ff8a78',
-          500: '#ff6b57',
-          600: '#e8543f',
+          50: '#fdf9ef',
+          100: '#faf0d7',
+          200: '#f3ddaa',
+          300: '#e9c46a',
+          400: '#ddb04a',
+          500: '#c99a2e',
+          600: '#a97c20',
+          700: '#855f1c',
+          800: '#6b4b1c',
+          900: '#5a3f1c',
         },
         ink: {
           300: '#cbd5e1',
@@ -38,7 +45,7 @@ export default {
         display: ['Sora', 'Inter', 'ui-sans-serif', 'sans-serif'],
       },
       borderRadius: {
-        card: '12px',
+        card: '14px',
       },
       boxShadow: {
         card: '0 1px 2px rgba(15,23,42,.06), 0 8px 24px -12px rgba(15,23,42,.12)',

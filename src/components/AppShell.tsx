@@ -1,131 +1,156 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart3,
+  ArrowLeftRight,
   BookOpen,
+  Calculator,
   ChevronDown,
-  CircleHelp,
-  Contact,
-  Instagram,
+  KanbanSquare,
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
+  PiggyBank,
+  Plus,
   Settings,
-  Sparkles,
-  Workflow,
+  ShieldCheck,
+  Target,
+  TrendingUp,
   X,
+  Youtube,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { Avatar, Badge, Button } from '@/components/ui'
+import { Logo } from '@/components/Logo'
 
-const navigation = [
-  { to: '/', label: 'Visão geral', icon: LayoutDashboard, end: true },
-  { to: '/flows', label: 'Automações', icon: Workflow },
-  { to: '/inbox', label: 'Caixa de entrada', icon: MessageSquare, badge: 2 },
-  { to: '/contacts', label: 'Contatos', icon: Contact },
-  { to: '/analytics', label: 'Métricas', icon: BarChart3 },
-]
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  end?: boolean
+}
 
-const secondary = [
-  { to: '/settings', label: 'Configurações', icon: Settings },
-  { to: '/settings/integrations', label: 'Integrações', icon: Sparkles },
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+const groups: NavGroup[] = [
+  {
+    label: 'Financeiro',
+    items: [
+      { to: '/', label: 'Painel', icon: LayoutDashboard, end: true },
+      { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
+      { to: '/orcamentos', label: 'Orçamentos', icon: PiggyBank },
+      { to: '/metas', label: 'Metas', icon: Target },
+    ],
+  },
+  {
+    label: 'Inteligência financeira',
+    items: [
+      { to: '/simuladores', label: 'Simuladores', icon: Calculator },
+      { to: '/projecoes', label: 'Projeções', icon: TrendingUp },
+    ],
+  },
+  {
+    label: 'Qualidade de vida',
+    items: [
+      { to: '/projetos', label: 'Projetos', icon: KanbanSquare },
+      { to: '/biblioteca', label: 'Biblioteca', icon: BookOpen },
+      { to: '/videos', label: 'Vídeos', icon: Youtube },
+    ],
+  },
 ]
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
-  const { user, workspace, logout } = useAuth()
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const adminGroup: NavGroup | null =
+    user?.role === 'admin'
+      ? {
+          label: 'Administração',
+          items: [{ to: '/curadoria', label: 'Curadoria', icon: ShieldCheck }],
+        }
+      : null
+
+  const allGroups = adminGroup ? [...groups, adminGroup] : groups
+
+  const current = useMemo(() => {
+    const flat = allGroups.flatMap((group) =>
+      group.items.map((item) => ({ ...item, group: group.label })),
+    )
+    return (
+      flat.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))) ??
+      null
+    )
+  }, [allGroups, location.pathname])
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2 px-5">
-        <div className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">D</div>
-        <span className="font-display text-lg font-semibold">DirectFlow</span>
-        <Badge tone="brand" className="ml-auto">
-          beta
-        </Badge>
+      <div className="flex h-16 items-center px-5">
+        <Logo />
       </div>
 
-      <div className="px-3">
-        <button className="flex w-full items-center gap-2 rounded-lg border border-ink-300/70 bg-white px-3 py-2 text-left hover:bg-canvas">
-          <Instagram size={16} className="text-brand-600" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium text-ink-900">@ana.creator</span>
-            <span className="block text-[11px] text-ink-500">Conectado</span>
-          </span>
-          <ChevronDown size={14} className="text-ink-400" />
-        </button>
-      </div>
+      <nav className="scrollbar-thin mt-2 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
+        {allGroups.map((group) => (
+          <div key={group.label}>
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-400">
+              {group.label}
+            </p>
+            <div className="space-y-0.5">
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-brand-100 text-brand-800'
+                        : 'text-ink-600 hover:bg-ink-300/20 hover:text-ink-900',
+                    )
+                  }
+                >
+                  <item.icon size={17} />
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
 
-      <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-400">Trabalho</p>
-        {navigation.map((item) => (
+        <div>
+          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-400">Conta</p>
           <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
+            to="/configuracoes"
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-600 transition-colors',
-                isActive ? 'bg-brand-100 text-brand-800' : 'hover:bg-ink-300/20 hover:text-ink-900',
+                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+                isActive ? 'bg-brand-100 text-brand-800' : 'text-ink-600 hover:bg-ink-300/20 hover:text-ink-900',
               )
             }
           >
-            <item.icon size={17} />
-            <span className="flex-1">{item.label}</span>
-            {item.badge ? (
-              <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{item.badge}</span>
-            ) : null}
+            <Settings size={17} />
+            Configurações
           </NavLink>
-        ))}
-
-        <p className="px-2 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wide text-ink-400">Conta</p>
-        {secondary.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={() => setMobileOpen(false)}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-600 transition-colors',
-                isActive ? 'bg-brand-100 text-brand-800' : 'hover:bg-ink-300/20 hover:text-ink-900',
-              )
-            }
-          >
-            <item.icon size={17} />
-            {item.label}
-          </NavLink>
-        ))}
+        </div>
       </nav>
 
       <div className="border-t border-ink-300/70 p-3">
         <div className="rounded-lg bg-brand-50 p-3">
-          <div className="flex items-center justify-between text-[11px] font-medium text-brand-800">
-            <span>Mensagens do plano</span>
-            <span>80%</span>
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-100">
-            <div className="h-full w-4/5 rounded-full bg-brand-600" />
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-brand-800/80">16.000 de 20.000 usadas neste ciclo.</p>
-          <Button size="sm" className="mt-2 w-full" onClick={() => navigate('/settings/billing')}>
-            Ver planos
-          </Button>
+          <p className="text-[11px] font-semibold text-brand-800">Cálculos no seu navegador</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-brand-800/75">
+            Simulações, gráficos e arquivos são gerados localmente. A API guarda apenas os dados brutos.
+          </p>
         </div>
-        <button
-          onClick={() => navigate('/settings')}
-          className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-ink-300/20"
-        >
-          <Avatar name={user?.name ?? 'Ana'} size={30} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium">{user?.name ?? 'Ana Creator'}</span>
-            <span className="block truncate text-[11px] text-ink-500">{workspace?.name ?? 'Meu workspace'}</span>
-          </span>
-        </button>
       </div>
     </div>
   )
@@ -136,7 +161,11 @@ export function AppShell() {
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <button className="absolute inset-0 bg-ink-900/40" onClick={() => setMobileOpen(false)} aria-label="Fechar menu" />
+          <button
+            className="absolute inset-0 bg-ink-900/40"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Fechar menu"
+          />
           <div className="relative h-full w-72 border-r border-ink-300/70 bg-white shadow-float">
             <button
               className="absolute right-3 top-4 rounded-lg p-1.5 text-ink-500 hover:bg-canvas"
@@ -161,21 +190,16 @@ export function AppShell() {
           </button>
 
           <div className="hidden items-center gap-2 text-sm text-ink-500 md:flex">
-            <span className="font-medium text-ink-800">{workspace?.name ?? 'Ana Creator'}</span>
+            <span>{current?.group ?? 'OrbeSaldo'}</span>
             <span className="text-ink-300">/</span>
-            <span>Painel</span>
+            <span className="font-medium text-ink-800">{current?.label ?? 'Painel'}</span>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <Badge tone="warning" className="hidden sm:inline-flex">
-              Modo demonstração
-            </Badge>
-            <Button variant="ghost" size="icon" aria-label="Ajuda">
-              <CircleHelp size={18} />
+            <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/lancamentos?novo=1')}>
+              <Plus size={15} /> Novo lançamento
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Documentação" onClick={() => navigate('/settings')}>
-              <BookOpen size={18} />
-            </Button>
+
             <div className="relative">
               <button
                 onClick={() => setUserMenu((open) => !open)}
@@ -183,33 +207,55 @@ export function AppShell() {
                 aria-haspopup="menu"
                 aria-expanded={userMenu}
               >
-                <Avatar name={user?.name ?? 'Ana'} size={28} />
+                <Avatar name={user?.name ?? 'Conta'} size={28} />
                 <ChevronDown size={14} className="text-ink-400" />
               </button>
+
               {userMenu ? (
-                <div className="absolute right-0 top-11 w-48 rounded-xl border border-ink-300/70 bg-white p-1.5 shadow-float">
-                  <div className="px-2 py-1.5">
-                    <p className="truncate text-sm font-medium">{user?.name}</p>
-                    <p className="truncate text-xs text-ink-500">{user?.email}</p>
-                  </div>
+                <>
                   <button
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-600 hover:bg-canvas"
-                    onClick={() => {
-                      setUserMenu(false)
-                      logout()
-                      navigate('/login')
-                    }}
-                  >
-                    <LogOut size={15} /> Sair
-                  </button>
-                </div>
+                    className="fixed inset-0 z-10 cursor-default"
+                    aria-label="Fechar menu"
+                    onClick={() => setUserMenu(false)}
+                  />
+                  <div className="absolute right-0 top-11 z-20 w-56 rounded-xl border border-ink-300/70 bg-white p-1.5 shadow-float">
+                    <div className="px-2 py-1.5">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-medium">{user?.name}</p>
+                        {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
+                      </div>
+                      <p className="truncate text-xs text-ink-500">{user?.email}</p>
+                    </div>
+                    <button
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-600 hover:bg-canvas"
+                      onClick={() => {
+                        setUserMenu(false)
+                        navigate('/configuracoes')
+                      }}
+                    >
+                      <Settings size={15} /> Configurações
+                    </button>
+                    <button
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-600 hover:bg-canvas"
+                      onClick={() => {
+                        setUserMenu(false)
+                        logout()
+                        navigate('/login')
+                      }}
+                    >
+                      <LogOut size={15} /> Sair
+                    </button>
+                  </div>
+                </>
               ) : null}
             </div>
           </div>
         </header>
 
         <main className="flex-1">
-          <Outlet />
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

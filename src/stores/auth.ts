@@ -1,14 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Session } from '@/lib/api'
+import type { AuthSession, User } from '@/types'
 
 interface AuthState {
-  user: Session['user'] | null
-  workspace: Session['workspace'] | null
+  user: User | null
   token: string | null
-  onboardingDone: boolean
-  setSession: (session: Session) => void
-  finishOnboarding: () => void
+  setSession: (session: AuthSession) => void
+  updateUser: (user: User) => void
   logout: () => void
 }
 
@@ -16,14 +14,11 @@ export const useAuth = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
-      workspace: null,
       token: null,
-      onboardingDone: false,
-      setSession: (session) =>
-        set({ user: session.user, workspace: session.workspace, token: session.token }),
-      finishOnboarding: () => set({ onboardingDone: true }),
-      logout: () => set({ user: null, workspace: null, token: null, onboardingDone: false }),
+      setSession: (session) => set({ user: session.user, token: session.token }),
+      updateUser: (user) => set({ user }),
+      logout: () => set({ user: null, token: null }),
     }),
-    { name: 'df.auth' },
+    { name: 'orbesaldo.auth' },
   ),
 )

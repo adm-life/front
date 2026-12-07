@@ -1,19 +1,25 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppShell } from '@/components/AppShell'
 import { useAuth } from '@/stores/auth'
+import { api, ApiError } from '@/lib/api'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
+import { ForgotPassword } from '@/pages/ForgotPassword'
+import { ResetPassword } from '@/pages/ResetPassword'
 
-const Onboarding = lazy(() => import('@/pages/Onboarding').then((module) => ({ default: module.Onboarding })))
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((module) => ({ default: module.Dashboard })))
-const Flows = lazy(() => import('@/pages/Flows').then((module) => ({ default: module.Flows })))
-const FlowEditor = lazy(() => import('@/pages/FlowEditor').then((module) => ({ default: module.FlowEditor })))
-const Inbox = lazy(() => import('@/pages/Inbox').then((module) => ({ default: module.Inbox })))
-const Contacts = lazy(() => import('@/pages/Contacts').then((module) => ({ default: module.Contacts })))
-const Analytics = lazy(() => import('@/pages/Analytics').then((module) => ({ default: module.Analytics })))
+const Transactions = lazy(() => import('@/pages/Transactions').then((module) => ({ default: module.Transactions })))
+const Budgets = lazy(() => import('@/pages/Budgets').then((module) => ({ default: module.Budgets })))
+const Goals = lazy(() => import('@/pages/Goals').then((module) => ({ default: module.Goals })))
+const Simulators = lazy(() => import('@/pages/Simulators').then((module) => ({ default: module.Simulators })))
+const Projections = lazy(() => import('@/pages/Projections').then((module) => ({ default: module.Projections })))
+const Projects = lazy(() => import('@/pages/Projects').then((module) => ({ default: module.Projects })))
+const Library = lazy(() => import('@/pages/Library').then((module) => ({ default: module.Library })))
+const Videos = lazy(() => import('@/pages/Videos').then((module) => ({ default: module.Videos })))
+const Curatorship = lazy(() => import('@/pages/Curatorship').then((module) => ({ default: module.Curatorship })))
 const Settings = lazy(() => import('@/pages/Settings').then((module) => ({ default: module.Settings })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((module) => ({ default: module.NotFound })))
 
@@ -34,9 +40,33 @@ function PageLoader() {
   )
 }
 
+function SessionBootstrap() {
+  const token = useAuth((state) => state.token)
+  const updateUser = useAuth((state) => state.updateUser)
+  const logout = useAuth((state) => state.logout)
+
+  useEffect(() => {
+    if (!token) return
+    api.users
+      .me()
+      .then(updateUser)
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) logout()
+      })
+  }, [token, updateUser, logout])
+
+  return null
+}
+
 function RequireAuth() {
   const token = useAuth((state) => state.token)
   if (!token) return <Navigate to="/login" replace />
+  return <Outlet />
+}
+
+function RequireAdmin() {
+  const user = useAuth((state) => state.user)
+  if (user?.role !== 'admin') return <Navigate to="/" replace />
   return <Outlet />
 }
 
@@ -44,22 +74,29 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <SessionBootstrap />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/cadastro" element={<Register />} />
+            <Route path="/esqueci-senha" element={<ForgotPassword />} />
+            <Route path="/redefinir-senha" element={<ResetPassword />} />
 
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route index element={<Dashboard />} />
-                <Route path="flows" element={<Flows />} />
-                <Route path="flows/:flowId" element={<FlowEditor />} />
-                <Route path="inbox" element={<Inbox />} />
-                <Route path="inbox/:conversationId" element={<Inbox />} />
-                <Route path="contacts" element={<Contacts />} />
-                <Route path="analytics" element={<Analytics />} />
-                <Route path="settings/*" element={<Settings />} />
+                <Route path="lancamentos" element={<Transactions />} />
+                <Route path="orcamentos" element={<Budgets />} />
+                <Route path="metas" element={<Goals />} />
+                <Route path="simuladores" element={<Simulators />} />
+                <Route path="projecoes" element={<Projections />} />
+                <Route path="projetos" element={<Projects />} />
+                <Route path="biblioteca" element={<Library />} />
+                <Route path="videos" element={<Videos />} />
+                <Route path="configuracoes" element={<Settings />} />
+                <Route element={<RequireAdmin />}>
+                  <Route path="curadoria" element={<Curatorship />} />
+                </Route>
               </Route>
             </Route>
 
