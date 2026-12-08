@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AlertTriangle,
   CircleDollarSign,
   GraduationCap,
   Layers,
@@ -213,31 +214,60 @@ export function Admin() {
   const [userForm, setUserForm] = useState<UserForm | null>(null)
   const [userError, setUserError] = useState('')
 
-  const { data: products = [] } = useQuery({
+  const productsQuery = useQuery({
     queryKey: ['catalog', 'products'],
     queryFn: () => api.catalog.products(),
   })
 
-  const { data: orders = [] } = useQuery({ queryKey: ['orders', 'all'], queryFn: () => api.orders.all() })
+  const ordersQuery = useQuery({
+    queryKey: ['orders', 'all'],
+    queryFn: () => api.orders.all(),
+  })
 
-  const { data: users = [] } = useQuery({ queryKey: ['users', 'all'], queryFn: api.users.list })
+  const usersQuery = useQuery({
+    queryKey: ['users', 'all'],
+    queryFn: api.users.list,
+  })
 
-  const { data: plans = [] } = useQuery({
+  const plansQuery = useQuery({
     queryKey: ['catalog', 'plans', 'admin'],
     queryFn: () => api.catalog.plans(true),
   })
 
-  const { data: webhookEvents = [] } = useQuery({
+  const webhookQuery = useQuery({
     queryKey: ['webhooks', 'events'],
     queryFn: api.webhooks.events,
     enabled: tab === 'plans',
   })
 
-  const { data: resourceData } = useQuery({
+  const resourceQuery = useQuery({
     queryKey: ['plan', 'resources'],
     queryFn: api.plan.resources,
   })
-  const resourceLabels: PlanResourceLabels = resourceData ?? PLAN_RESOURCE_LABELS
+
+  const products = productsQuery.data ?? []
+  const orders = ordersQuery.data ?? []
+  const users = usersQuery.data ?? []
+  const plans = plansQuery.data ?? []
+  const webhookEvents = webhookQuery.data ?? []
+  const resourceLabels: PlanResourceLabels = resourceQuery.data ?? PLAN_RESOURCE_LABELS
+
+  const hasError =
+    productsQuery.isError || ordersQuery.isError || usersQuery.isError || plansQuery.isError
+  const isLoading =
+    productsQuery.isLoading || ordersQuery.isLoading || usersQuery.isLoading || plansQuery.isLoading
+  const firstError =
+    productsQuery.error ?? ordersQuery.error ?? usersQuery.error ?? plansQuery.error ?? null
+
+  function retryAll() {
+    void productsQuery.refetch()
+    void ordersQuery.refetch()
+    void usersQuery.refetch()
+    void plansQuery.refetch()
+    void resourceQuery.refetch()
+  }
+
+  const countText = (value: number) => (hasError ? '—' : isLoading ? '…' : String(value))
 
   const filteredOrders = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -487,10 +517,10 @@ export function Admin() {
         aria-label="Seções da administração"
       >
         {[
-          { value: 'products' as Tab, label: `Serviços (${products.length})`, icon: GraduationCap },
-          { value: 'orders' as Tab, label: `Pedidos (${orders.length})`, icon: CircleDollarSign },
-          { value: 'users' as Tab, label: `Usuários (${users.length})`, icon: Users },
-          { value: 'plans' as Tab, label: `Planos (${plans.length})`, icon: Layers },
+          { value: 'products' as Tab, label: `Serviços (${countText(products.length)})`, icon: GraduationCap },
+          { value: 'orders' as Tab, label: `Pedidos (${countText(orders.length)})`, icon: CircleDollarSign },
+          { value: 'users' as Tab, label: `Usuários (${countText(users.length)})`, icon: Users },
+          { value: 'plans' as Tab, label: `Planos (${countText(plans.length)})`, icon: Layers },
         ].map((item) => {
           const Icon = item.icon
           const active = tab === item.value
@@ -517,23 +547,38 @@ export function Admin() {
         })}
       </nav>
 
+      {hasError ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <AlertTriangle size={16} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Não foi possível carregar os dados da administração.</p>
+            <p className="mt-0.5 text-red-700">
+              {firstError instanceof Error ? firstError.message : 'Verifique a API e o banco de dados.'}
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={retryAll}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Usuários" value={String(users.length)} icon={<Users size={16} />} />
+        <StatCard label="Usuários" value={countText(users.length)} icon={<Users size={16} />} />
         <StatCard
           label="Ativos"
-          value={String(users.filter((user) => user.status !== 'disabled').length)}
+          value={countText(users.filter((user) => user.status !== 'disabled').length)}
           icon={<UserCheck size={16} />}
           tone="success"
         />
         <StatCard
           label="Desativados"
-          value={String(users.filter((user) => user.status === 'disabled').length)}
+          value={countText(users.filter((user) => user.status === 'disabled').length)}
           icon={<UserX size={16} />}
           tone="danger"
         />
         <StatCard
           label="Planos ativos"
-          value={String(plans.filter((plan) => plan.active).length)}
+          value={countText(plans.filter((plan) => plan.active).length)}
           icon={<Layers size={16} />}
           tone="brand"
         />
@@ -649,8 +694,12 @@ export function Admin() {
             <div className="p-6">
               <EmptyState
                 icon={<Users size={22} />}
-                title="Nenhum usuário"
-                description="Ajuste a busca ou cadastre a primeira conta."
+                title={usersQuery.isError ? 'Falha ao carregar' : 'Nenhum usuário'}
+                description={
+                  usersQuery.isError
+                    ? 'A API não respondeu. Use "Tentar novamente" acima.'
+                    : 'Ajuste a busca ou cadastre a primeira conta.'
+                }
               />
             </div>
           ) : (
@@ -741,8 +790,12 @@ export function Admin() {
               <div className="p-6">
                 <EmptyState
                   icon={<Sparkles size={22} />}
-                  title="Nenhum plano"
-                  description="Crie o primeiro plano da plataforma."
+                  title={plansQuery.isError ? 'Falha ao carregar' : 'Nenhum plano'}
+                  description={
+                    plansQuery.isError
+                      ? 'A API não respondeu. Use "Tentar novamente" acima.'
+                      : 'Crie o primeiro plano da plataforma.'
+                  }
                 />
               </div>
             ) : (
