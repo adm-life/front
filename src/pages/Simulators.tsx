@@ -30,9 +30,14 @@ import {
   monthlySeries,
   purchaseDecision,
   summarize,
-  annualToMonthlyRate,
 } from '@/lib/finance'
-import { compareInterestSystems, installmentPurchase } from '@/lib/valuation'
+import {
+  LOAN_SYSTEM_LABELS,
+  compareInterestSystems,
+  implicitMonthlyRate,
+  reverseLoan,
+  type LoanSystem,
+} from '@/lib/valuation'
 import {
   Badge,
   Button,
@@ -78,8 +83,11 @@ export function Simulators() {
   const [downPaymentValue, setDownPaymentValue] = useState('0')
   const [installmentValue, setInstallmentValue] = useState('450,00')
   const [installmentCount, setInstallmentCount] = useState('12')
+  const [loanSystem, setLoanSystem] = useState<LoanSystem>('compound')
+  const [loanRate, setLoanRate] = useState('2')
+  const [loanFees, setLoanFees] = useState('0')
+  const [feesFinanced, setFeesFinanced] = useState(true)
   const [listPrice, setListPrice] = useState('')
-  const [referenceRate, setReferenceRate] = useState('')
 
   // Valor real (pelo preço anunciado)
   const [realPrice, setRealPrice] = useState('5.000,00')
@@ -206,20 +214,52 @@ export function Simulators() {
 
   const decisionShare = Math.round(decision.share * 100)
 
-  // Taxa de referência padrão: Selic convertida para o mês.
-  const referenceMonthlyRate = referenceRate ? toNumber(referenceRate) : annualToMonthlyRate(selicRate)
-
-  const realValue = useMemo(
+  const loan = useMemo(
     () =>
-      installmentPurchase({
+      reverseLoan({
         installment: toNumber(installmentValue),
         months: toNumber(installmentCount) || 1,
         downPayment: toNumber(downPaymentValue),
-        referenceMonthlyRate,
-        price: listPrice ? toNumber(listPrice) : null,
+        system: loanSystem,
+        monthlyRatePercent: toNumber(loanRate),
+        fees: toNumber(loanFees),
+        feesFinanced,
       }),
-    [installmentValue, installmentCount, downPaymentValue, referenceMonthlyRate, listPrice],
+    [installmentValue, installmentCount, downPaymentValue, loanSystem, loanRate, loanFees, feesFinanced],
   )
+
+  const cashListPrice = listPrice && toNumber(listPrice) > 0 ? toNumber(listPrice) : null
+  const hasCashPrice = cashListPrice !== null
+  const productValue = hasCashPrice ? cashListPrice : loan.productValue
+  const totalCost = Math.max(0, loan.totalPaid - productValue)
+
+  // Quando o preço à vista é conhecido, ele é o valor real do produto e o CET
+  // passa a comparar as parcelas com esse valor. Sem ele, o CET sai do próprio
+  // valor financiado implícito.
+  const cetBase = hasCashPrice
+    ? cashListPrice - toNumber(downPaymentValue) - (feesFinanced ? 0 : loan.fees)
+    : loan.financed - loan.fees
+  const cetMonthly = hasCashPrice
+    ? cetBase > 0.01
+      ? implicitMonthlyRate(
+          toNumber(installmentValue),
+          Math.max(1, Math.round(toNumber(installmentCount) || 1)),
+          cetBase,
+        )
+      : null
+    : loan.cetMonthly
+  const cetAnnual =
+    cetMonthly === null ? null : (Math.pow(1 + cetMonthly / 100, 12) - 1) * 100
+
+  const impliedGap = hasCashPrice ? loan.productValue - cashListPrice : null
+  const overCashAmount = hasCashPrice ? loan.totalPaid - cashListPrice : null
+  const overCashPercent =
+    hasCashPrice && cashListPrice ? ((overCashAmount ?? 0) / cashListPrice) * 100 : null
+
+  const systemText =
+    loanSystem === 'none'
+      ? 'Sem juros'
+      : `${LOAN_SYSTEM_LABELS[loanSystem]} a ${formatPercent(toNumber(loanRate), 2)} ao mês`
 
   const systems = useMemo(
     () =>
@@ -237,8 +277,6 @@ export function Simulators() {
     [systems],
   )
 
-  const cashListPrice = listPrice ? toNumber(listPrice) : null
-  const pvGap = cashListPrice !== null ? realValue.presentValueToday - cashListPrice : null
   const verdict = !decision.hasData
     ? {
         tone: 'neutral' as const,
@@ -667,7 +705,7 @@ export function Simulators() {
               <Card className="p-5 lg:col-span-1">
                 <div className="flex items-center gap-2">
                   <TrendingDown size={18} className="text-brand-600" />
-                  <h2 className="text-base font-semibold">O que a loja te ofereceu</h2>
+                  <h2 className="text-base font-semibold">A proposta do financiamento</h2>
                 </div>
 
                 <div className="mt-4 space-y-4">
@@ -692,23 +730,68 @@ export function Simulators() {
                       onChange={(event) => setInstallmentValue(event.target.value)}
                     />
                   </Field>
-                  <Field label="Preço à vista pedido (opcional)" hint="É o que revela os juros embutidos.">
+
+                  <Field
+                    label="Tipo de juros"
+                    hint="Compostos (parcela fixa) é o mais comum em crédito de cooperativa."
+                  >
+                    <Segmented
+                      value={loanSystem}
+                      onChange={setLoanSystem}
+                      options={[
+                        { value: 'none', label: 'Sem juros' },
+                        { value: 'simple', label: 'Simples' },
+                        { value: 'compound', label: 'Compostos' },
+                      ]}
+                    />
+                  </Field>
+
+                  {loanSystem !== 'none' ? (
+                    <Field label="Taxa de juros (% ao mês)" hint="A taxa nominal do contrato.">
+                      <Input
+                        inputMode="decimal"
+                        value={loanRate}
+                        onChange={(event) => setLoanRate(event.target.value)}
+                      />
+                    </Field>
+                  ) : null}
+
+                  <div className="rounded-lg bg-canvas p-3.5">
+                    <p className="text-xs font-medium text-ink-700">Juros + taxas</p>
+                    <p className="mt-0.5 text-[11px] text-ink-500">
+                      Some TAC, IOF, seguro, registro e outras tarifas do contrato.
+                    </p>
+
+                    <div className="mt-3 space-y-3">
+                      <Field label="Taxas e tarifas (R$)">
+                        <Input
+                          inputMode="decimal"
+                          value={loanFees}
+                          onChange={(event) => setLoanFees(event.target.value)}
+                        />
+                      </Field>
+                      <Field
+                        label="Onde entram as taxas?"
+                        hint="Financiadas entram nas parcelas; na entrada saem do bolso agora."
+                      >
+                        <Segmented
+                          value={feesFinanced ? 'financed' : 'upfront'}
+                          onChange={(value) => setFeesFinanced(value === 'financed')}
+                          options={[
+                            { value: 'financed', label: 'Financiadas' },
+                            { value: 'upfront', label: 'Na entrada' },
+                          ]}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+
+                  <Field label="Preço à vista pedido (opcional)" hint="Compara com o valor real calculado.">
                     <Input
                       inputMode="decimal"
                       value={listPrice}
                       onChange={(event) => setListPrice(event.target.value)}
                       placeholder="Ex.: 4.500,00"
-                    />
-                  </Field>
-                  <Field
-                    label="Taxa de referência (% ao mês)"
-                    hint={`Vazio usa a Selic (${formatPercent(referenceMonthlyRate, 2)} ao mês).`}
-                  >
-                    <Input
-                      inputMode="decimal"
-                      value={referenceRate}
-                      onChange={(event) => setReferenceRate(event.target.value)}
-                      placeholder={referenceMonthlyRate.toFixed(2).replace('.', ',')}
                     />
                   </Field>
                 </div>
@@ -717,124 +800,115 @@ export function Simulators() {
               <Card className="p-5 lg:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-semibold">Quanto isso realmente custa</h2>
-                  {cashListPrice === null ? (
-                    <Badge tone="neutral">Informe o preço à vista</Badge>
-                  ) : realValue.implicitMonthlyRate !== null ? (
-                    <Badge tone={realValue.implicitMonthlyRate > 0.5 ? 'warning' : 'success'}>
-                      Juros de {formatPercent(realValue.implicitMonthlyRate, 2)} ao mês
-                    </Badge>
+                  {cetMonthly === null ? (
+                    <Badge tone="neutral">Ajuste os dados</Badge>
                   ) : (
-                    <Badge tone="neutral">Entrada cobre o preço</Badge>
+                    <Badge tone={cetMonthly > 1.5 ? 'warning' : 'success'}>
+                      CET de {formatPercent(cetMonthly, 2)} ao mês
+                    </Badge>
                   )}
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
-                    <p className="text-xs text-ink-500">Total pago</p>
-                    <p className="text-lg font-semibold tabular-nums">{formatCurrency(realValue.totalPaid)}</p>
-                    <p className="mt-0.5 text-[11px] text-ink-500">entrada + todas as parcelas</p>
+                    <p className="text-xs text-ink-500">
+                      {hasCashPrice ? 'Preço à vista (valor real)' : 'Valor real do produto'}
+                    </p>
+                    <p className="text-lg font-semibold tabular-nums">{formatCurrency(productValue)}</p>
+                    <p className="mt-0.5 text-[11px] text-ink-500">
+                      {hasCashPrice ? 'o que a loja pede hoje' : 'o que as parcelas representam à vista'}
+                    </p>
                   </div>
-
-                  {cashListPrice !== null ? (
-                    <>
-                      <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
-                        <p className="text-xs text-ink-500">Preço à vista</p>
-                        <p className="text-lg font-semibold tabular-nums">{formatCurrency(cashListPrice)}</p>
-                        <p className="mt-0.5 text-[11px] text-ink-500">o que a loja pede hoje</p>
-                      </div>
-                      <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
-                        <p className="text-xs text-ink-500">A mais no total</p>
-                        <p
-                          className={`text-lg font-semibold tabular-nums ${
-                            realValue.overPriceAmount !== null && realValue.overPriceAmount > 0
-                              ? 'text-red-600'
-                              : 'text-brand-700'
-                          }`}
-                        >
-                          {formatCurrency(Math.abs(realValue.overPriceAmount ?? 0))}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-ink-500">
-                          {realValue.overPricePercent !== null
-                            ? Math.abs(realValue.overPricePercent) < 0.05
-                              ? 'mesmo preço do à vista'
-                              : `${formatPercent(Math.abs(realValue.overPricePercent), 1)} ${
-                                  (realValue.overPriceAmount ?? 0) > 0 ? 'acima' : 'abaixo'
-                                } do à vista`
-                            : '—'}
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
-                        <p className="text-xs text-ink-500">Valor real hoje</p>
-                        <p className="text-lg font-semibold tabular-nums">
-                          {formatCurrency(realValue.presentValueToday)}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-ink-500">parcelas trazidas a valor presente</p>
-                      </div>
-                      <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
-                        <p className="text-xs text-ink-500">Custo de parcelar</p>
-                        <p
-                          className={`text-lg font-semibold tabular-nums ${
-                            realValue.financingCost > 0 ? 'text-red-600' : 'text-brand-700'
-                          }`}
-                        >
-                          {formatCurrency(Math.max(0, realValue.financingCost))}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-ink-500">a mais do que vale hoje</p>
-                      </div>
-                    </>
-                  )}
+                  <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
+                    <p className="text-xs text-ink-500">Total pago</p>
+                    <p className="text-lg font-semibold tabular-nums">{formatCurrency(loan.totalPaid)}</p>
+                    <p className="mt-0.5 text-[11px] text-ink-500">entrada + parcelas + taxas</p>
+                  </div>
+                  <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
+                    <p className="text-xs text-ink-500">Custo do financiamento</p>
+                    <p
+                      className={`text-lg font-semibold tabular-nums ${
+                        totalCost > 0 ? 'text-red-600' : 'text-brand-700'
+                      }`}
+                    >
+                      {formatCurrency(totalCost)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-ink-500">total pago − valor real</p>
+                  </div>
                 </div>
 
                 <div className="mt-4 space-y-2 text-sm text-ink-600">
-                  {realValue.implicitMonthlyRate !== null && realValue.implicitAnnualRate !== null ? (
+                  {hasCashPrice && cashListPrice !== null && overCashAmount !== null && overCashPercent !== null ? (
+                    <>
+                      <p>
+                        A loja pede <strong className="text-ink-800">{formatCurrency(cashListPrice)}</strong> à
+                        vista. As {Math.max(1, Math.round(toNumber(installmentCount) || 1))} parcelas de{' '}
+                        {formatCurrency(toNumber(installmentValue))} somam{' '}
+                        <strong className="text-ink-800">{formatCurrency(loan.totalPaid)}</strong> —{' '}
+                        <strong className={overCashAmount > 0 ? 'text-red-600' : 'text-brand-700'}>
+                          {formatCurrency(Math.abs(overCashAmount))} ({formatPercent(Math.abs(overCashPercent), 1)})
+                        </strong>{' '}
+                        {overCashAmount > 0 ? 'acima' : 'abaixo'} do à vista.
+                      </p>
+                      {impliedGap !== null ? (
+                        <p>
+                          Pelo sistema <strong className="text-ink-800">{systemText}</strong>, o valor implícito
+                          nas parcelas é{' '}
+                          <strong className="text-ink-800">{formatCurrency(loan.productValue)}</strong>
+                          {Math.abs(impliedGap) < 0.01
+                            ? ' — bate com o preço à vista.'
+                            : impliedGap > 0
+                              ? ` — ${formatCurrency(impliedGap)} acima do preço à vista.`
+                              : ` — ${formatCurrency(Math.abs(impliedGap))} abaixo do preço à vista.`}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        <strong className="text-ink-800">{systemText}</strong>: as{' '}
+                        {Math.max(1, Math.round(toNumber(installmentCount) || 1))} parcelas de{' '}
+                        {formatCurrency(toNumber(installmentValue))} equivalem a um produto de{' '}
+                        <strong className="text-ink-800">{formatCurrency(loan.productValue)}</strong>.
+                      </p>
+                      <p>
+                        Se a loja pedir menos que{' '}
+                        <strong className="text-ink-800">{formatCurrency(loan.productValue)}</strong> à vista, o à
+                        vista vale mais a pena.
+                      </p>
+                    </>
+                  )}
+
+                  {cetMonthly !== null && cetAnnual !== null ? (
                     <p>
-                      A loja embutiu{' '}
-                      <strong className="text-ink-800">
-                        {formatPercent(realValue.implicitMonthlyRate, 2)} ao mês
-                      </strong>{' '}
-                      ({formatPercent(realValue.implicitAnnualRate, 1)} ao ano) — mesmo quando anuncia “sem juros”.
+                      O custo efetivo total (CET) é de{' '}
+                      <strong className="text-ink-800">{formatPercent(cetMonthly, 2)} ao mês</strong>{' '}
+                      ({formatPercent(cetAnnual, 1)} ao ano)
+                      {hasCashPrice ? ', comparando as parcelas com o preço à vista' : ''}
+                      {loan.fees > 0
+                        ? `, já incluindo ${formatCurrency(loan.fees)} em taxas.`
+                        : ', sem taxas adicionais.'}
                     </p>
                   ) : (
                     <p className="text-ink-500">
-                      Sem o preço à vista pedido pela loja não dá para saber a taxa que foi embutida. Informe o campo
-                      opcional e o simulador revela os juros.
+                      Revise as taxas: elas não podem ser maiores que o valor financiado.
                     </p>
                   )}
 
-                  {cashListPrice !== null && pvGap !== null ? (
-                    Math.abs(pvGap) < 0.01 ? (
-                      <p>Em valor de hoje, parcelar e pagar à vista dão exatamente o mesmo valor.</p>
-                    ) : (
-                      <p>
-                        Em valor de hoje, o parcelamento custa{' '}
-                        <strong className={pvGap > 0 ? 'text-red-600' : 'text-brand-700'}>
-                          {formatCurrency(Math.abs(pvGap))}
-                        </strong>{' '}
-                        {pvGap > 0 ? 'a mais' : 'a menos'} do que pagar {formatCurrency(cashListPrice)} à vista.
-                      </p>
-                    )
-                  ) : (
-                    <p>
-                      Se a loja pedir menos que{' '}
-                      <strong className="text-ink-800">{formatCurrency(realValue.presentValueToday)}</strong> à vista,
-                      o pagamento à vista vale mais a pena do que parcelar.
+                  {loanSystem === 'none' && hasCashPrice && cetMonthly !== null && cetMonthly > 0.005 ? (
+                    <p className="text-xs text-ink-500">
+                      Apesar do “sem juros”, o preço à vista revela um custo real de{' '}
+                      {formatPercent(cetMonthly, 2)} ao mês.
                     </p>
-                  )}
+                  ) : null}
 
                   <p className="text-xs text-ink-500">
-                    {cashListPrice === null
-                      ? `“Valor real hoje” é quanto as parcelas valem se o dinheiro rendesse a taxa de referência (${formatPercent(
-                          referenceMonthlyRate,
-                          2,
-                        )} ao mês).`
-                      : 'Os juros embutidos são a taxa mensal que faz as parcelas equivalerem ao preço à vista informado.'}
+                    O CET é sempre em juros compostos e usa o valor efetivamente recebido. Por isso pode ser maior
+                    que a taxa nominal — quanto mais alto, mais caro o financiamento.
                   </p>
                 </div>
 
-                {realValue.overPricePercent !== null && realValue.overPricePercent > 10 ? (
+                {overCashPercent !== null && overCashPercent > 10 ? (
                   <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
                     Acima de 10% de acréscimo, costuma valer mais juntar o dinheiro e negociar desconto à vista.
                   </p>
@@ -954,6 +1028,10 @@ export function Simulators() {
                       )}
                     </strong>
                     .
+                  </p>
+                  <p>
+                    Para incluir TAC, IOF, seguro e outras tarifas e ver o CET, use{' '}
+                    <strong className="text-ink-700">“Tenho as parcelas”</strong>.
                   </p>
                 </div>
               </Card>

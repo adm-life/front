@@ -134,54 +134,78 @@ export function implicitMonthlyRate(
   return (low + high) / 2
 }
 
-export interface InstallmentPurchaseInput {
+export type LoanSystem = 'none' | 'simple' | 'compound'
+
+export const LOAN_SYSTEM_LABELS: Record<LoanSystem, string> = {
+  none: 'Sem juros',
+  simple: 'Juros simples',
+  compound: 'Juros compostos',
+}
+
+export interface LoanReversalInput {
   installment: number
   months: number
   downPayment: number
-  /** Taxa usada só para trazer as parcelas a valor de hoje (Selic, CDI, etc). */
-  referenceMonthlyRate: number
-  /** Preço à vista pedido pela loja, se o usuário souber. */
-  price?: number | null
+  system: LoanSystem
+  monthlyRatePercent: number
+  /** TAC, IOF, seguro, registro e outras tarifas do contrato. */
+  fees: number
+  /** `true` quando as taxas entram no valor financiado. */
+  feesFinanced: boolean
 }
 
-export interface InstallmentPurchaseResult {
+export interface LoanReversalResult {
+  /** Valor à vista do produto implícito nas parcelas. */
+  productValue: number
+  /** Valor financiado (produto - entrada, já com as taxas se financiadas). */
   financed: number
+  /** Entrada + parcelas + taxas pagas na entrada. */
   totalPaid: number
-  /** Entrada + parcelas trazidas a valor presente pela taxa de referência. */
-  presentValueToday: number
-  /** Quanto o parcelamento custa a mais do que o valor de hoje. */
-  financingCost: number
-  /** Taxa que a loja embutiu nas parcelas (precisa do preço à vista). */
-  implicitMonthlyRate: number | null
-  implicitAnnualRate: number | null
-  /** Diferença entre o total pago e o preço à vista informado. */
-  overPriceAmount: number | null
-  overPricePercent: number | null
+  /** Juros nominais pagos. */
+  interest: number
+  /** Taxas e tarifas informadas. */
+  fees: number
+  /** Custo Efetivo Total mensal (juros + taxas), em %. */
+  cetMonthly: number | null
+  cetAnnual: number | null
 }
 
-export function installmentPurchase(input: InstallmentPurchaseInput): InstallmentPurchaseResult {
-  const months = Math.max(1, Math.round(input.months))
+/**
+ * Caminho inverso do financiamento: a partir da entrada, das parcelas e do
+ * sistema de juros, descobre quanto o produto realmente custa à vista.
+ *
+ * - Sem juros: valor financiado = parcelas.
+ * - Juros simples: valor financiado = parcelas ÷ (1 + i·n).
+ * - Juros compostos (PRICE): valor financiado = parcela × (1 - (1+i)^-n) ÷ i.
+ *
+ * As taxas podem ser financiadas (somadas ao valor financiado) ou pagas na
+ * entrada. O CET usa o fluxo real de pagamentos e, por isso, inclui as taxas.
+ */
+export function reverseLoan(input: LoanReversalInput): LoanReversalResult {
+  const months = Math.max(1, Math.round(input.months || 1))
   const installment = Math.max(0, input.installment)
   const downPayment = Math.max(0, input.downPayment)
-  const financed = installment * months
-  const totalPaid = downPayment + financed
+  const fees = Math.max(0, input.fees)
+  const rate = Math.max(0, input.monthlyRatePercent) / 100
 
-  const pvInstallments = presentValue(installment, months, Math.max(0, input.referenceMonthlyRate))
-  const presentValueToday = downPayment + pvInstallments
-
-  const price = input.price && input.price > 0 ? input.price : null
-  const financedAtPrice = price ? price - downPayment : 0
-  const rate =
-    price && financedAtPrice > 0.01 ? implicitMonthlyRate(installment, months, financedAtPrice) : null
-
-  return {
-    financed,
-    totalPaid,
-    presentValueToday,
-    financingCost: totalPaid - presentValueToday,
-    implicitMonthlyRate: rate,
-    implicitAnnualRate: rate === null ? null : (Math.pow(1 + rate / 100, 12) - 1) * 100,
-    overPriceAmount: price ? totalPaid - price : null,
-    overPricePercent: price && price > 0 ? ((totalPaid - price) / price) * 100 : null,
+  let financed: number
+  if (input.system === 'none' || rate === 0) {
+    financed = installment * months
+  } else if (input.system === 'simple') {
+    financed = (installment * months) / (1 + rate * months)
+  } else {
+    financed = (installment * (1 - Math.pow(1 + rate, -months))) / rate
   }
+
+  const productValue = Math.max(0, downPayment + financed - (input.feesFinanced ? fees : 0))
+  const totalPaid = downPayment + installment * months + (input.feesFinanced ? 0 : fees)
+  const interest = Math.max(0, installment * months - financed)
+
+  // O CET desconta as parcelas pelo crédito efetivamente recebido, que é o
+  // valor financiado menos as taxas (financiadas ou pagas na entrada).
+  const cetBase = financed - fees
+  const cetMonthly = cetBase > 0.01 ? implicitMonthlyRate(installment, months, cetBase) : null
+  const cetAnnual = cetMonthly === null ? null : (Math.pow(1 + cetMonthly / 100, 12) - 1) * 100
+
+  return { productValue, financed, totalPaid, interest, fees, cetMonthly, cetAnnual }
 }
