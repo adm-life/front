@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppShell } from '@/components/AppShell'
+import { RequirePlanResource } from '@/components/PlanGate'
 import { useAuth } from '@/stores/auth'
 import { usePrivacy } from '@/stores/privacy'
 import { api, ApiError } from '@/lib/api'
@@ -56,7 +57,7 @@ function SessionBootstrap() {
       .me()
       .then(updateUser)
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.status === 401) logout()
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) logout()
       })
   }, [token, updateUser, logout])
 
@@ -94,15 +95,78 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route index element={<Dashboard />} />
-                <Route path="lancamentos" element={<Transactions />} />
-                <Route path="orcamentos" element={<Budgets />} />
-                <Route path="metas" element={<Goals />} />
-                <Route path="simuladores" element={<Simulators />} />
-                <Route path="projecoes" element={<Projections />} />
-                <Route path="projetos" element={<Projects />} />
-                <Route path="biblioteca" element={<Library />} />
-                <Route path="videos" element={<Videos />} />
-                <Route path="loja" element={<Store />} />
+                <Route
+                  path="lancamentos"
+                  element={
+                    <RequirePlanResource resource="transactions">
+                      <Transactions />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="orcamentos"
+                  element={
+                    <RequirePlanResource resource="budgets">
+                      <Budgets />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="metas"
+                  element={
+                    <RequirePlanResource resource="goals">
+                      <Goals />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="simuladores"
+                  element={
+                    <RequirePlanResource resource="simulators">
+                      <Simulators />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="projecoes"
+                  element={
+                    <RequirePlanResource resource="projections">
+                      <Projections />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="projetos"
+                  element={
+                    <RequirePlanResource resource="projects">
+                      <Projects />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="biblioteca"
+                  element={
+                    <RequirePlanResource resource="library">
+                      <Library />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="videos"
+                  element={
+                    <RequirePlanResource resource="videos">
+                      <Videos />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="loja"
+                  element={
+                    <RequirePlanResource resource="store">
+                      <Store />
+                    </RequirePlanResource>
+                  }
+                />
                 <Route path="planos" element={<Plans />} />
                 <Route path="exportar" element={<Export />} />
                 <Route path="configuracoes" element={<Settings />} />

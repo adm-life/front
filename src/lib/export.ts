@@ -6,7 +6,12 @@ import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
 import { formatCurrencyRaw, formatDate, monthLabel } from '@/lib/format'
 import type { Transaction } from '@/types'
 
-function assertExportAllowed(plan: string | null | undefined): void {
+function assertExportAllowed(
+  plan: string | null | undefined,
+  allowed?: boolean,
+): void {
+  if (allowed === true) return
+  if (allowed === false) throw new Error(EXPORT_UPGRADE_HINT)
   if (!canExportData(plan)) throw new Error(EXPORT_UPGRADE_HINT)
 }
 
@@ -26,8 +31,9 @@ export function exportTransactionsToXlsx(
   transactions: Transaction[],
   month: string,
   plan: string | null | undefined,
+  allowed?: boolean,
 ): void {
-  assertExportAllowed(plan)
+  assertExportAllowed(plan, allowed)
   const rows = transactions.map((transaction) => ({
     Data: formatDate(transaction.date),
     Descrição: transaction.title,
@@ -81,8 +87,12 @@ export interface PdfReportInput {
   budgets: BudgetProgress[]
 }
 
-export function exportReportPdf(input: PdfReportInput, plan: string | null | undefined): void {
-  assertExportAllowed(plan)
+export function exportReportPdf(
+  input: PdfReportInput,
+  plan: string | null | undefined,
+  allowed?: boolean,
+): void {
+  assertExportAllowed(plan, allowed)
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
   let cursorY = 56

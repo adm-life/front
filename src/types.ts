@@ -149,6 +149,21 @@ export interface Holiday {
   type: string
 }
 
+export type PlanResource =
+  | 'transactions'
+  | 'budgets'
+  | 'goals'
+  | 'projects'
+  | 'simulators'
+  | 'projections'
+  | 'library'
+  | 'videos'
+  | 'store'
+  | 'exportData'
+
+export type PlanResources = Record<PlanResource, boolean>
+export type PlanResourceLabels = Record<PlanResource, string>
+
 export interface Plan {
   id: string
   code: string
@@ -156,12 +171,22 @@ export interface Plan {
   tagline: string
   priceMonthly: number
   features: string[]
-  entitlements: {
-    exportData: boolean
-  }
+  resources: PlanResources
   highlight: boolean
   position: number
   active: boolean
+}
+
+export interface PlanAccess {
+  plan: string
+  planName: string | null
+  isPaid: boolean
+  resources: PlanResources
+  canExport: boolean
+  labels: PlanResourceLabels
+  source: string
+  subscriptionStatus: string | null
+  currentPeriodEnd: string | null
 }
 
 export type ProductType = 'course' | 'orientation' | 'mentorship' | 'consulting'
@@ -208,6 +233,7 @@ export interface AdminUser {
   name: string
   email: string
   role: Role
+  status: 'active' | 'disabled'
   plan: string
   createdAt: string
 }
@@ -244,6 +270,7 @@ export interface ExportCapabilities {
   plan: string
   planName: string | null
   canExport: boolean
+  resources: PlanResources
   formats: string[]
   requiredPlans: string[]
   subscriptionStatus: string | null

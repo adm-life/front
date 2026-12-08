@@ -40,13 +40,17 @@ import { detectSubscriptions, subscriptionsTotal } from '@/lib/subscriptions'
 import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
 import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
 import { useAuth } from '@/stores/auth'
+import { usePlanAccess } from '@/hooks/usePlanAccess'
 import { Badge, Button, Card, EmptyState, PageHeader, Progress, Skeleton, StatCard } from '@/components/ui'
 import { MonthPicker } from '@/components/MonthPicker'
 
 export function Dashboard() {
   const [month, setMonth] = useState(currentMonth())
   const user = useAuth((state) => state.user)
-  const canExport = canExportData(user?.plan)
+  const { data: planAccess } = usePlanAccess()
+  const canExport = planAccess
+    ? planAccess.resources.exportData === true
+    : canExportData(user?.plan)
 
   const { data: transactions = [], isLoading } = useQuery({
     queryKey: ['transactions', month],
@@ -102,11 +106,15 @@ export function Dashboard() {
   const subscriptionTotals = useMemo(() => subscriptionsTotal(subscriptions), [subscriptions])
 
   function handleExportXlsx() {
-    exportTransactionsToXlsx(transactions, month, user?.plan)
+    exportTransactionsToXlsx(transactions, month, user?.plan, canExport)
   }
 
   function handleExportPdf() {
-    exportReportPdf({ month, summary, transactions, byCategory, budgets: budgetRows }, user?.plan)
+    exportReportPdf(
+      { month, summary, transactions, byCategory, budgets: budgetRows },
+      user?.plan,
+      canExport,
+    )
   }
 
   return (

@@ -10,6 +10,7 @@ import {
   EyeOff,
   KanbanSquare,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   Moon,
@@ -30,7 +31,9 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { useTheme } from '@/stores/theme'
 import { usePrivacy } from '@/stores/privacy'
-import { planLabel } from '@/lib/catalog'
+import { canAccessResource, planLabel } from '@/lib/catalog'
+import { usePlanAccess } from '@/hooks/usePlanAccess'
+import type { PlanResource } from '@/types'
 import { Avatar, Badge, Button } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 
@@ -39,6 +42,7 @@ interface NavItem {
   label: string
   icon: LucideIcon
   end?: boolean
+  resource?: PlanResource
 }
 
 interface NavGroup {
@@ -51,32 +55,32 @@ const groups: NavGroup[] = [
     label: 'Financeiro',
     items: [
       { to: '/', label: 'Painel', icon: LayoutDashboard, end: true },
-      { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
-      { to: '/orcamentos', label: 'Orçamentos', icon: PiggyBank },
-      { to: '/metas', label: 'Metas', icon: Target },
+      { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, resource: 'transactions' },
+      { to: '/orcamentos', label: 'Orçamentos', icon: PiggyBank, resource: 'budgets' },
+      { to: '/metas', label: 'Metas', icon: Target, resource: 'goals' },
     ],
   },
   {
     label: 'Inteligência financeira',
     items: [
-      { to: '/simuladores', label: 'Simuladores', icon: Calculator },
-      { to: '/projecoes', label: 'Projeções', icon: TrendingUp },
+      { to: '/simuladores', label: 'Simuladores', icon: Calculator, resource: 'simulators' },
+      { to: '/projecoes', label: 'Projeções', icon: TrendingUp, resource: 'projections' },
     ],
   },
   {
     label: 'Qualidade de vida',
     items: [
-      { to: '/projetos', label: 'Projetos', icon: KanbanSquare },
-      { to: '/biblioteca', label: 'Biblioteca', icon: BookOpen },
-      { to: '/videos', label: 'Vídeos', icon: Youtube },
+      { to: '/projetos', label: 'Projetos', icon: KanbanSquare, resource: 'projects' },
+      { to: '/biblioteca', label: 'Biblioteca', icon: BookOpen, resource: 'library' },
+      { to: '/videos', label: 'Vídeos', icon: Youtube, resource: 'videos' },
     ],
   },
   {
     label: 'Kalisto',
     items: [
-      { to: '/loja', label: 'Loja', icon: ShoppingBag },
+      { to: '/loja', label: 'Loja', icon: ShoppingBag, resource: 'store' },
       { to: '/planos', label: 'Meu plano', icon: Sparkles },
-      { to: '/exportar', label: 'Exportar dados', icon: Download },
+      { to: '/exportar', label: 'Exportar dados', icon: Download, resource: 'exportData' },
     ],
   },
 ]
@@ -87,6 +91,7 @@ export function AppShell() {
   const { user, logout } = useAuth()
   const { theme, toggle: toggleTheme } = useTheme()
   const { hidden, toggle: toggleHidden } = usePrivacy()
+  const { data: planAccess } = usePlanAccess()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -142,7 +147,10 @@ export function AppShell() {
                   }
                 >
                   <item.icon size={17} />
-                  {item.label}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.resource && !canAccessResource(planAccess, item.resource) ? (
+                    <Lock size={12} className="text-ink-400" aria-label="Bloqueado no seu plano" />
+                  ) : null}
                 </NavLink>
               ))}
             </div>

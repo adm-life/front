@@ -51,8 +51,8 @@ export function Export() {
     setBusy(format)
     try {
       const bundle = await api.exports.all()
-      if (format === 'pdf') exportBundleToPdf(bundle, plan)
-      else exportBundleToCsv(bundle, plan)
+      if (format === 'pdf') exportBundleToPdf(bundle, plan, capabilities?.canExport)
+      else exportBundleToCsv(bundle, plan, capabilities?.canExport)
       toast.success(`Arquivo ${format.toUpperCase()} gerado com sucesso.`)
     } catch (error) {
       const message =

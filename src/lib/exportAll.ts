@@ -4,7 +4,12 @@ import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
 import type { ExportBundle } from '@/types'
 
 /** Verificação obrigatória antes de gerar qualquer arquivo. */
-export function assertCanExport(plan: string | null | undefined): void {
+export function assertCanExport(
+  plan: string | null | undefined,
+  allowed?: boolean,
+): void {
+  if (allowed === true) return
+  if (allowed === false) throw new Error(EXPORT_UPGRADE_HINT)
   if (!canExportData(plan)) throw new Error(EXPORT_UPGRADE_HINT)
 }
 
@@ -79,8 +84,12 @@ function addSection(
 /**
  * PDF completo. A checagem de plano é feita AQUI — não só no botão.
  */
-export function exportBundleToPdf(bundle: ExportBundle, plan: string | null | undefined): void {
-  assertCanExport(plan)
+export function exportBundleToPdf(
+  bundle: ExportBundle,
+  plan: string | null | undefined,
+  allowed?: boolean,
+): void {
+  assertCanExport(plan, allowed)
 
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -423,8 +432,12 @@ export function buildExportCsv(bundle: ExportBundle): string {
 /**
  * CSV completo. A checagem de plano é feita AQUI — não só no botão.
  */
-export function exportBundleToCsv(bundle: ExportBundle, plan: string | null | undefined): void {
-  assertCanExport(plan)
+export function exportBundleToCsv(
+  bundle: ExportBundle,
+  plan: string | null | undefined,
+  allowed?: boolean,
+): void {
+  assertCanExport(plan, allowed)
   const csv = buildExportCsv(bundle)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

@@ -1,4 +1,23 @@
-import type { OrderStatus, ProductType } from '@/types'
+import type {
+  OrderStatus,
+  PlanAccess,
+  PlanResource,
+  PlanResourceLabels,
+  ProductType,
+} from '@/types'
+
+export const PLAN_RESOURCE_LABELS: PlanResourceLabels = {
+  transactions: 'Lançamentos',
+  budgets: 'Orçamentos',
+  goals: 'Metas',
+  projects: 'Projetos e tarefas',
+  simulators: 'Simuladores',
+  projections: 'Projeções',
+  library: 'Biblioteca',
+  videos: 'Vídeos',
+  store: 'Loja de serviços',
+  exportData: 'Exportação de dados',
+}
 
 export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
   course: 'Curso',
@@ -45,14 +64,26 @@ export function normalizePlan(plan: string | null | undefined): string {
   return code === 'plus' ? 'basic' : code
 }
 
+/** Plano pago (qualquer nível diferente de Free). O recurso de exportação vem do plano. */
 export function isPaidPlan(plan: string | null | undefined): boolean {
-  const code = normalizePlan(plan)
-  return code === 'basic' || code === 'pro'
+  return normalizePlan(plan) !== 'free'
 }
 
 /** Regra de produto: Free não exporta; Basic e Pro exportam tudo. */
 export function canExportData(plan: string | null | undefined): boolean {
   return isPaidPlan(plan)
+}
+
+/**
+ * Recurso liberado no plano? Sem dados de acesso ainda, não bloqueia (evita
+ * piscar a tela); a API continua sendo a proteção real.
+ */
+export function canAccessResource(
+  access: PlanAccess | null | undefined,
+  resource: PlanResource,
+): boolean {
+  if (!access) return true
+  return access.resources[resource] !== false
 }
 
 export const EXPORT_UPGRADE_HINT = 'A exportação completa está disponível nos planos Basic e Pro.'

@@ -2,8 +2,10 @@
 
 Interface do **Kalisto**, uma plataforma de auto-organização financeira e qualidade de vida.
 Todo cálculo — saldos, 50-30-20, PRICE/SAC, CET aproximado, projeções com Selic/IPCA, comparação
-à vista × parcelado, importação de CSV e exportação PDF/Excel — roda no navegador. A API guarda
+à vista × parcelado, importação de CSV e exportação PDF/CSV/Excel — roda no navegador. A API guarda
 apenas os dados brutos.
+
+Documentação do ambiente administrativo, planos e recursos: [`docs/ADMINISTRACAO.md`](docs/ADMINISTRACAO.md).
 
 ## Stack
 
@@ -64,19 +66,21 @@ npm run preview
 | `/exportar` | Exportação completa dos dados em PDF/CSV (Basic e Pro; Free vê os botões desabilitados) |
 | `/configuracoes` | Perfil, senha, categorias 50-30-20, dados públicos, exclusão de conta |
 | `/curadoria` | Exclusivo para `admin`: gerencia livros e vídeos |
-| `/gestao` | Exclusivo para `admin`: serviços, pedidos, planos dos usuários, catálogo de planos e webhooks |
+| `/gestao` | Exclusivo para `admin`: administração de serviços, pedidos, usuários, planos, recursos e webhooks |
 
 ## Estrutura
 
 ```
 src/
-  components/   AppShell, AuthLayout, Logo, MonthPicker, design system (ui.tsx)
+  components/   AppShell, AuthLayout, Logo, MonthPicker, PlanGate, design system (ui.tsx)
+  hooks/        usePlanAccess (recursos efetivos do plano)
   lib/          api (cliente tipado), finance (cálculos), csv, export (relatórios),
                 exportAll (PDF/CSV completos), format, catalog, utils
-  pages/        uma página por rota + modais de lançamento/importação
+  pages/        uma página por rota + modais de lançamento/importação/administração
   stores/       auth (Zustand + persist em kalisto.auth), theme (modo claro/escuro)
   styles/       globals.css (variáveis do tema claro/escuro)
   types.ts      contrato de dados espelhando a API
+docs/            ADMINISTRACAO.md (ambiente admin, planos e recursos)
 ```
 
 ## Regras importantes
@@ -97,6 +101,13 @@ src/
 - Plano do usuário vem no `user.plan` (`free` por padrão; `plus` antigo é exibido como Basic).
   A loja mostra `owned`/`accessUrl` apenas para serviços comprados; a confirmação do pagamento é
   feita em `/gestao`.
+- Cada plano libera um conjunto de **recursos** (`transactions`, `budgets`, `goals`, `projects`,
+  `simulators`, `projections`, `library`, `videos`, `store`, `exportData`). O admin liga/desliga
+  em `/gestao` → Planos. O menu mostra cadeado nos recursos bloqueados e a rota exibe a tela de
+  upgrade; a API também responde 403.
+- Administração: `/gestao` permite criar/editar/excluir/ativar/desativar planos, cadastrar/editar
+  usuários, ativar/desativar contas, trocar planos e acompanhar webhooks. Conta desativada não loga
+  e o token antigo perde acesso.
 - Exportação: Free não exporta; Basic e Pro exportam tudo. Os botões de `/exportar` ficam
   desabilitados para o Free e as funções de geração (`lib/exportAll`) verificam o plano antes de
   criar o arquivo. A API também recusa `/export/all` sem o direito, então a proteção não depende

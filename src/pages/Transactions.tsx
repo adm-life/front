@@ -21,6 +21,7 @@ import { summarize } from '@/lib/finance'
 import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
 import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
 import { useAuth } from '@/stores/auth'
+import { usePlanAccess } from '@/hooks/usePlanAccess'
 import type { Transaction } from '@/types'
 import {
   Badge,
@@ -40,7 +41,10 @@ import { ImportCsvModal } from '@/pages/ImportCsvModal'
 export function Transactions() {
   const queryClient = useQueryClient()
   const user = useAuth((state) => state.user)
-  const canExport = canExportData(user?.plan)
+  const { data: planAccess } = usePlanAccess()
+  const canExport = planAccess
+    ? planAccess.resources.exportData === true
+    : canExportData(user?.plan)
   const [params, setParams] = useSearchParams()
   const [month, setMonth] = useState(currentMonth())
   const [typeFilter, setTypeFilter] = useState('')
@@ -227,7 +231,7 @@ export function Transactions() {
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => exportTransactionsToXlsx(filtered, month, user?.plan)}
+              onClick={() => exportTransactionsToXlsx(filtered, month, user?.plan, canExport)}
               disabled={!canExport || filtered.length === 0}
               aria-label="Exportar Excel"
               title={canExport ? 'Exportar Excel' : EXPORT_UPGRADE_HINT}
@@ -241,6 +245,7 @@ export function Transactions() {
                 exportReportPdf(
                   { month, summary, transactions: filtered, byCategory: [], budgets: [] },
                   user?.plan,
+                  canExport,
                 )
               }
               disabled={!canExport || filtered.length === 0}

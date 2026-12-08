@@ -13,6 +13,8 @@ import type {
   Order,
   OrderStatus,
   Plan,
+  PlanAccess,
+  PlanResourceLabels,
   Product,
   ProductType,
   Project,
@@ -149,6 +151,25 @@ export const api = {
       }),
     deleteMe: () => request<{ message: string }>('/users/me', { method: 'DELETE' }),
     list: () => request<AdminUser[]>('/users'),
+    create: (input: {
+      name: string
+      email: string
+      password: string
+      plan: string
+      status: 'active' | 'disabled'
+    }) => request<AdminUser>('/users', { method: 'POST', body: JSON.stringify(input) }),
+    update: (
+      id: string,
+      input: {
+        name?: string
+        email?: string
+        password?: string
+        plan?: string
+        status?: 'active' | 'disabled'
+      },
+    ) => request<AdminUser>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    setStatus: (id: string, status: 'active' | 'disabled') =>
+      request<AdminUser>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     setPlan: (id: string, plan: string) =>
       request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),
   },
@@ -258,6 +279,11 @@ export const api = {
       request<Plan>('/catalog/plans', { method: 'POST', body: JSON.stringify(input) }),
     updatePlan: (id: string, input: Partial<Plan>) =>
       request<Plan>(`/catalog/plans/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    removePlan: (id: string) =>
+      request<{ id: string; removed?: boolean; archived?: boolean; users?: number }>(
+        `/catalog/plans/${id}`,
+        { method: 'DELETE' },
+      ),
     products: (type?: string) => request<Product[]>(`/catalog/products${query({ type })}`),
     product: (slug: string) => request<Product>(`/catalog/products/${slug}`),
     createProduct: (input: Partial<Product> & { title: string; type: ProductType; price: number }) =>
@@ -278,6 +304,11 @@ export const api = {
     all: (status?: string) => request<Order[]>(`/orders/admin/all${query({ status })}`),
     setStatus: (id: string, status: OrderStatus) =>
       request<Order>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  },
+
+  plan: {
+    resources: () => request<PlanResourceLabels>('/plan/resources'),
+    access: () => request<PlanAccess>('/plan/access'),
   },
 
   exports: {

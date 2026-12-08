@@ -3,12 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CircleDollarSign,
   GraduationCap,
+  Layers,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   ShieldCheck,
   Sparkles,
   Trash2,
+  UserCheck,
+  UserX,
   Users,
   Webhook,
 } from 'lucide-react'
@@ -17,12 +22,24 @@ import { api } from '@/lib/api'
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
+  PLAN_RESOURCE_LABELS,
   PRODUCT_TYPE_LABELS,
   normalizePlan,
   planLabel,
 } from '@/lib/catalog'
 import { formatCurrency, formatDate } from '@/lib/format'
-import type { Order, OrderStatus, Plan, Product, ProductType } from '@/types'
+import { cn } from '@/lib/utils'
+import { useAuth } from '@/stores/auth'
+import type {
+  Order,
+  OrderStatus,
+  Plan,
+  PlanResource,
+  PlanResourceLabels,
+  PlanResources,
+  Product,
+  ProductType,
+} from '@/types'
 import {
   Badge,
   Button,
@@ -32,8 +49,8 @@ import {
   Input,
   Modal,
   PageHeader,
-  Segmented,
   Select,
+  StatCard,
   Switch,
   Textarea,
 } from '@/components/ui'
@@ -100,10 +117,23 @@ interface PlanForm {
   tagline: string
   priceMonthly: string
   features: string
-  exportData: boolean
+  resources: PlanResources
   highlight: boolean
   active: boolean
   position: string
+}
+
+const DEFAULT_PLAN_RESOURCES: PlanResources = {
+  transactions: true,
+  budgets: true,
+  goals: true,
+  projects: true,
+  simulators: true,
+  projections: true,
+  library: true,
+  videos: true,
+  store: true,
+  exportData: false,
 }
 
 const EMPTY_PLAN_FORM: PlanForm = {
@@ -113,7 +143,7 @@ const EMPTY_PLAN_FORM: PlanForm = {
   tagline: '',
   priceMonthly: '0',
   features: '',
-  exportData: false,
+  resources: { ...DEFAULT_PLAN_RESOURCES },
   highlight: false,
   active: true,
   position: '0',
@@ -127,15 +157,51 @@ function toPlanForm(plan: Plan): PlanForm {
     tagline: plan.tagline,
     priceMonthly: String(plan.priceMonthly),
     features: plan.features.join('\n'),
-    exportData: plan.entitlements?.exportData ?? false,
+    resources: { ...DEFAULT_PLAN_RESOURCES, ...plan.resources },
     highlight: plan.highlight,
     active: plan.active,
     position: String(plan.position),
   }
 }
 
+interface UserForm {
+  id: string | null
+  name: string
+  email: string
+  password: string
+  plan: string
+  status: 'active' | 'disabled'
+}
+
+const EMPTY_USER_FORM: UserForm = {
+  id: null,
+  name: '',
+  email: '',
+  password: '',
+  plan: 'free',
+  status: 'active',
+}
+
+function toUserForm(user: {
+  id: string
+  name: string
+  email: string
+  plan: string
+  status: 'active' | 'disabled'
+}): UserForm {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    password: '',
+    plan: normalizePlan(user.plan),
+    status: user.status === 'disabled' ? 'disabled' : 'active',
+  }
+}
+
 export function Admin() {
   const queryClient = useQueryClient()
+  const me = useAuth((state) => state.user)
   const [tab, setTab] = useState<Tab>('products')
   const [search, setSearch] = useState('')
   const [form, setForm] = useState<ProductForm | null>(null)
@@ -143,6 +209,9 @@ export function Admin() {
   const [deleting, setDeleting] = useState<Product | null>(null)
   const [planForm, setPlanForm] = useState<PlanForm | null>(null)
   const [planError, setPlanError] = useState('')
+  const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null)
+  const [userForm, setUserForm] = useState<UserForm | null>(null)
+  const [userError, setUserError] = useState('')
 
   const { data: products = [] } = useQuery({
     queryKey: ['catalog', 'products'],
@@ -164,6 +233,12 @@ export function Admin() {
     enabled: tab === 'plans',
   })
 
+  const { data: resourceData } = useQuery({
+    queryKey: ['plan', 'resources'],
+    queryFn: api.plan.resources,
+  })
+  const resourceLabels: PlanResourceLabels = resourceData ?? PLAN_RESOURCE_LABELS
+
   const filteredOrders = useMemo(() => {
     const term = search.trim().toLowerCase()
     if (!term) return orders
@@ -182,6 +257,21 @@ export function Admin() {
       (user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
     )
   }, [users, search])
+
+  const planOptions = useMemo(
+    () =>
+      plans.length > 0
+        ? plans.map((plan) => ({
+            code: plan.code,
+            name: plan.active ? plan.name : `${plan.name} (inativo)`,
+          }))
+        : [
+            { code: 'free', name: 'Free' },
+            { code: 'basic', name: 'Basic' },
+            { code: 'pro', name: 'Pro' },
+          ],
+    [plans],
+  )
 
   const saveProduct = useMutation({
     mutationFn: async (data: ProductForm) => {
@@ -239,9 +329,71 @@ export function Admin() {
     onSuccess: (user) => {
       toast.success(`Plano de ${user.name} agora é ${planLabel(user.plan)}.`)
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  const saveUser = useMutation({
+    mutationFn: (data: UserForm) => {
+      if (data.id) {
+        return api.users.update(data.id, {
+          name: data.name.trim(),
+          email: data.email.trim().toLowerCase(),
+          ...(data.password ? { password: data.password } : {}),
+          plan: data.plan,
+          status: data.status,
+        })
+      }
+      return api.users.create({
+        name: data.name.trim(),
+        email: data.email.trim().toLowerCase(),
+        password: data.password,
+        plan: data.plan,
+        status: data.status,
+      })
+    },
+    onSuccess: () => {
+      toast.success(userForm?.id ? 'Usuário atualizado.' : 'Usuário criado.')
+      setUserForm(null)
+      setUserError('')
+      void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
+    },
+    onError: (error: Error) => setUserError(error.message),
+  })
+
+  const setUserStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'active' | 'disabled' }) =>
+      api.users.setStatus(id, status),
+    onSuccess: (user) => {
+      toast.success(user.status === 'disabled' ? 'Usuário desativado.' : 'Usuário ativado.')
+      void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  function onSubmitUser(event: FormEvent) {
+    event.preventDefault()
+    if (!userForm) return
+    if (userForm.name.trim().length < 2) {
+      setUserError('Informe o nome do usuário.')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userForm.email.trim())) {
+      setUserError('Informe um e-mail válido.')
+      return
+    }
+    if (!userForm.id && userForm.password.length < 8) {
+      setUserError('A senha deve ter pelo menos 8 caracteres.')
+      return
+    }
+    if (userForm.password && userForm.password.length < 8) {
+      setUserError('A senha deve ter pelo menos 8 caracteres.')
+      return
+    }
+    setUserError('')
+    saveUser.mutate(userForm)
+  }
 
   const savePlan = useMutation({
     mutationFn: async (data: PlanForm) => {
@@ -253,7 +405,7 @@ export function Admin() {
           .split('\n')
           .map((line) => line.trim())
           .filter(Boolean),
-        exportData: data.exportData,
+        resources: data.resources,
         highlight: data.highlight,
         active: data.active,
         position: Number(data.position) || 0,
@@ -266,8 +418,34 @@ export function Admin() {
       setPlanForm(null)
       setPlanError('')
       void queryClient.invalidateQueries({ queryKey: ['catalog', 'plans'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
     },
     onError: (error: Error) => setPlanError(error.message),
+  })
+
+  const togglePlanActive = useMutation({
+    mutationFn: (plan: Plan) => api.catalog.updatePlan(plan.id, { active: !plan.active }),
+    onSuccess: (_updated, plan) => {
+      toast.success(plan.active ? 'Plano desativado.' : 'Plano ativado.')
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'plans'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const removePlan = useMutation({
+    mutationFn: (id: string) => api.catalog.removePlan(id),
+    onSuccess: (result) => {
+      toast.success(
+        result.archived
+          ? `Plano desativado (${result.users ?? 0} usuário(s) nele).`
+          : 'Plano excluído.',
+      )
+      setDeletingPlan(null)
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'plans'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
   })
 
   function onSubmitPlan(event: FormEvent) {
@@ -299,24 +477,67 @@ export function Admin() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Gestão da plataforma"
+        title="Administração"
         description="Serviços, pedidos, usuários, planos e webhooks da assinatura."
-        actions={
-          <Segmented
-            value={tab}
-            onChange={(value) => {
-              setTab(value)
-              setSearch('')
-            }}
-            options={[
-              { value: 'products', label: `Serviços (${products.length})` },
-              { value: 'orders', label: `Pedidos (${orders.length})` },
-              { value: 'users', label: `Usuários (${users.length})` },
-              { value: 'plans', label: `Planos (${plans.length})` },
-            ]}
-          />
-        }
       />
+
+      <nav
+        className="scrollbar-thin flex gap-1 overflow-x-auto border-b border-ink-300/70"
+        role="tablist"
+        aria-label="Seções da administração"
+      >
+        {[
+          { value: 'products' as Tab, label: `Serviços (${products.length})`, icon: GraduationCap },
+          { value: 'orders' as Tab, label: `Pedidos (${orders.length})`, icon: CircleDollarSign },
+          { value: 'users' as Tab, label: `Usuários (${users.length})`, icon: Users },
+          { value: 'plans' as Tab, label: `Planos (${plans.length})`, icon: Layers },
+        ].map((item) => {
+          const Icon = item.icon
+          const active = tab === item.value
+          return (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setTab(item.value)
+                setSearch('')
+              }}
+              className={cn(
+                '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
+                active
+                  ? 'border-brand-600 text-brand-700'
+                  : 'border-transparent text-ink-500 hover:text-ink-800',
+              )}
+            >
+              <Icon size={15} /> {item.label}
+            </button>
+          )
+        })}
+      </nav>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Usuários" value={String(users.length)} icon={<Users size={16} />} />
+        <StatCard
+          label="Ativos"
+          value={String(users.filter((user) => user.status !== 'disabled').length)}
+          icon={<UserCheck size={16} />}
+          tone="success"
+        />
+        <StatCard
+          label="Desativados"
+          value={String(users.filter((user) => user.status === 'disabled').length)}
+          icon={<UserX size={16} />}
+          tone="danger"
+        />
+        <StatCard
+          label="Planos ativos"
+          value={String(plans.filter((plan) => plan.active).length)}
+          icon={<Layers size={16} />}
+          tone="brand"
+        />
+      </div>
 
       <div className="flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-xs text-accent-800">
         <ShieldCheck size={15} /> Área restrita a administradores. O acesso do comprador é liberado quando o
@@ -412,12 +633,24 @@ export function Admin() {
         </Card>
       ) : tab === 'users' ? (
         <Card className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-ink-300/50 px-4 py-3">
+            <div>
+              <p className="text-sm font-semibold">Usuários</p>
+              <p className="text-xs text-ink-500">
+                Cadastre, ative/desative e mude o plano de cada conta.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setUserForm({ ...EMPTY_USER_FORM })}>
+              <Plus size={15} /> Novo usuário
+            </Button>
+          </div>
+
           {filteredUsers.length === 0 ? (
             <div className="p-6">
               <EmptyState
                 icon={<Users size={22} />}
                 title="Nenhum usuário"
-                description="Ajuste a busca para encontrar a conta desejada."
+                description="Ajuste a busca ou cadastre a primeira conta."
               />
             </div>
           ) : (
@@ -427,22 +660,62 @@ export function Admin() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
+                      {user.role === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
+                      <Badge tone={user.status === 'disabled' ? 'danger' : 'success'}>
+                        {user.status === 'disabled' ? 'Desativado' : 'Ativo'}
+                      </Badge>
                     </div>
                     <p className="truncate text-xs text-ink-500">
                       {user.email} · desde {formatDate(user.createdAt)}
                     </p>
                   </div>
-                  <Badge tone="neutral">{planLabel(user.plan)}</Badge>
                   <Select
                     value={normalizePlan(user.plan)}
                     onChange={(event) => setPlan.mutate({ id: user.id, plan: event.target.value })}
                     className="h-9 w-32"
                     aria-label={`Plano de ${user.name}`}
                   >
-                    <option value="free">Free</option>
-                    <option value="basic">Basic</option>
-                    <option value="pro">Pro</option>
+                    {planOptions.map((plan) => (
+                      <option key={plan.code} value={plan.code}>
+                        {plan.name}
+                      </option>
+                    ))}
                   </Select>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      setUserStatus.mutate({
+                        id: user.id,
+                        status: user.status === 'disabled' ? 'active' : 'disabled',
+                      })
+                    }
+                    disabled={user.id === me?.id || setUserStatus.isPending}
+                    aria-label={
+                      user.status === 'disabled' ? `Ativar ${user.name}` : `Desativar ${user.name}`
+                    }
+                    title={
+                      user.id === me?.id
+                        ? 'Você não pode desativar a própria conta'
+                        : user.status === 'disabled'
+                          ? 'Ativar usuário'
+                          : 'Desativar usuário'
+                    }
+                  >
+                    {user.status === 'disabled' ? (
+                      <UserCheck size={15} className="text-emerald-600" />
+                    ) : (
+                      <UserX size={15} className="text-amber-600" />
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setUserForm(toUserForm(user))}
+                    aria-label={`Editar usuário ${user.name}`}
+                  >
+                    <Pencil size={15} />
+                  </Button>
                 </div>
               ))}
             </div>
@@ -474,37 +747,68 @@ export function Admin() {
               </div>
             ) : (
               <div className="divide-y divide-ink-300/40">
-                {plans.map((plan) => (
-                  <div key={plan.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-sm font-medium">{plan.name}</p>
-                        <Badge tone="neutral">{plan.code}</Badge>
-                        {plan.active ? (
-                          <Badge tone="success">Ativo</Badge>
-                        ) : (
-                          <Badge tone="danger">Inativo</Badge>
-                        )}
-                        {plan.highlight ? <Badge tone="accent">Recomendado</Badge> : null}
-                        <Badge tone={plan.entitlements?.exportData ? 'brand' : 'neutral'}>
-                          {plan.entitlements?.exportData ? 'Exporta' : 'Sem exportação'}
-                        </Badge>
+                {plans.map((plan) => {
+                  const enabledCount = Object.values(plan.resources ?? {}).filter(Boolean).length
+                  const totalResources = Object.keys(resourceLabels).length || 10
+                  return (
+                    <div key={plan.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-sm font-medium">{plan.name}</p>
+                          <Badge tone="neutral">{plan.code}</Badge>
+                          {plan.active ? (
+                            <Badge tone="success">Ativo</Badge>
+                          ) : (
+                            <Badge tone="danger">Inativo</Badge>
+                          )}
+                          {plan.highlight ? <Badge tone="accent">Recomendado</Badge> : null}
+                          <Badge tone={plan.resources?.exportData ? 'brand' : 'neutral'}>
+                            {plan.resources?.exportData ? 'Exporta' : 'Sem exportação'}
+                          </Badge>
+                          <Badge tone="neutral">
+                            {enabledCount}/{totalResources} recursos
+                          </Badge>
+                        </div>
+                        <p className="truncate text-xs text-ink-500">{plan.tagline || 'Sem descrição'}</p>
                       </div>
-                      <p className="truncate text-xs text-ink-500">{plan.tagline || 'Sem descrição'}</p>
+                      <span className="text-sm font-medium tabular-nums">
+                        {plan.priceMonthly === 0 ? 'Grátis' : `${formatCurrency(plan.priceMonthly)}/mês`}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => togglePlanActive.mutate(plan)}
+                        aria-label={plan.active ? `Desativar plano ${plan.name}` : `Ativar plano ${plan.name}`}
+                        title={plan.active ? 'Desativar plano' : 'Ativar plano'}
+                      >
+                        {plan.active ? (
+                          <PowerOff size={15} className="text-amber-600" />
+                        ) : (
+                          <Power size={15} className="text-emerald-600" />
+                        )}
+                      </Button>
+                      {plan.code === 'free' ? null : (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeletingPlan(plan)}
+                          aria-label={`Excluir plano ${plan.name}`}
+                          title="Excluir plano"
+                        >
+                          <Trash2 size={15} className="text-red-500" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setPlanForm(toPlanForm(plan))}
+                        aria-label={`Editar plano ${plan.name}`}
+                      >
+                        <Pencil size={15} />
+                      </Button>
                     </div>
-                    <span className="text-sm font-medium tabular-nums">
-                      {plan.priceMonthly === 0 ? 'Grátis' : `${formatCurrency(plan.priceMonthly)}/mês`}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setPlanForm(toPlanForm(plan))}
-                      aria-label={`Editar plano ${plan.name}`}
-                    >
-                      <Pencil size={15} />
-                    </Button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </Card>
@@ -702,6 +1006,106 @@ export function Admin() {
       </Modal>
 
       <Modal
+        open={Boolean(userForm)}
+        onClose={() => {
+          setUserForm(null)
+          setUserError('')
+        }}
+        title={userForm?.id ? 'Editar usuário' : 'Novo usuário'}
+        description="Crie a conta já com plano e status definidos, ou ajuste uma conta existente."
+        width="max-w-xl"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setUserForm(null)
+                setUserError('')
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="user-form" disabled={saveUser.isPending}>
+              {saveUser.isPending ? 'Salvando…' : 'Salvar usuário'}
+            </Button>
+          </>
+        }
+      >
+        {userForm ? (
+          <form id="user-form" onSubmit={onSubmitUser} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nome" htmlFor="user-name">
+                <Input
+                  id="user-name"
+                  value={userForm.name}
+                  onChange={(event) => setUserForm({ ...userForm, name: event.target.value })}
+                  placeholder="Nome do usuário"
+                />
+              </Field>
+              <Field label="E-mail" htmlFor="user-email">
+                <Input
+                  id="user-email"
+                  type="email"
+                  value={userForm.email}
+                  onChange={(event) => setUserForm({ ...userForm, email: event.target.value })}
+                  placeholder="usuario@exemplo.com"
+                />
+              </Field>
+            </div>
+
+            <Field
+              label={userForm.id ? 'Nova senha (opcional)' : 'Senha inicial'}
+              htmlFor="user-password"
+              hint={userForm.id ? 'Deixe vazio para manter a senha atual.' : 'Mínimo de 8 caracteres.'}
+            >
+              <Input
+                id="user-password"
+                type="password"
+                value={userForm.password}
+                onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
+                placeholder={userForm.id ? '••••••••' : 'Senha inicial'}
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Plano" htmlFor="user-plan">
+                <Select
+                  id="user-plan"
+                  value={userForm.plan}
+                  onChange={(event) => setUserForm({ ...userForm, plan: event.target.value })}
+                >
+                  {planOptions.map((plan) => (
+                    <option key={plan.code} value={plan.code}>
+                      {plan.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Status" htmlFor="user-status">
+                <Select
+                  id="user-status"
+                  value={userForm.status}
+                  onChange={(event) =>
+                    setUserForm({
+                      ...userForm,
+                      status: event.target.value === 'disabled' ? 'disabled' : 'active',
+                    })
+                  }
+                >
+                  <option value="active">Ativo</option>
+                  <option value="disabled">Desativado</option>
+                </Select>
+              </Field>
+            </div>
+
+            {userError ? (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{userError}</p>
+            ) : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
         open={Boolean(planForm)}
         onClose={() => {
           setPlanForm(null)
@@ -790,15 +1194,31 @@ export function Admin() {
               />
             </Field>
 
-            <div className="grid gap-3 rounded-lg border border-ink-300/60 bg-canvas p-3 sm:grid-cols-3">
-              <label className="flex items-center gap-2 text-sm text-ink-700">
-                <Switch
-                  checked={planForm.exportData}
-                  onChange={(checked) => setPlanForm({ ...planForm, exportData: checked })}
-                  label="Exportação de dados"
-                />
-                Exportação
-              </label>
+            <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
+              <p className="text-sm font-medium text-ink-800">Recursos incluídos</p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                Ligue o que este plano pode acessar. O Free nunca deve liberar a exportação.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.entries(resourceLabels).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 text-sm text-ink-700">
+                    <Switch
+                      checked={planForm.resources[key as PlanResource] ?? false}
+                      onChange={(checked) =>
+                        setPlanForm({
+                          ...planForm,
+                          resources: { ...planForm.resources, [key]: checked } as PlanResources,
+                        })
+                      }
+                      label={label}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-3 rounded-lg border border-ink-300/60 bg-canvas p-3 sm:grid-cols-2">
               <label className="flex items-center gap-2 text-sm text-ink-700">
                 <Switch
                   checked={planForm.highlight}
@@ -822,6 +1242,32 @@ export function Admin() {
             ) : null}
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(deletingPlan)}
+        onClose={() => setDeletingPlan(null)}
+        title="Excluir plano"
+        description={deletingPlan?.name}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletingPlan(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => deletingPlan && removePlan.mutate(deletingPlan.id)}
+              disabled={removePlan.isPending}
+            >
+              {removePlan.isPending ? 'Excluindo…' : 'Excluir plano'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Se houver usuários neste plano, ele não será apagado: ficará <strong className="text-ink-800">inativo</strong>{' '}
+          para preservar o acesso de quem já está nele. Para excluir de verdade, mova os usuários para outro plano antes.
+        </p>
       </Modal>
 
       <Modal
