@@ -12,7 +12,7 @@ export function MonthPicker({
   className?: string
 }) {
   return (
-    <div className={`flex items-center gap-1 rounded-lg border border-ink-300/70 bg-white p-1 ${className ?? ''}`}>
+    <div className={`flex items-center gap-1 rounded-lg border border-ink-300/70 bg-surface p-1 ${className ?? ''}`}>
       <Button variant="ghost" size="icon" onClick={() => onChange(addMonths(month, -1))} aria-label="Mês anterior">
         <ChevronLeft size={16} />
       </Button>

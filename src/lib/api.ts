@@ -1,4 +1,5 @@
 import type {
+  AdminUser,
   AuthSession,
   BcbSeries,
   Book,
@@ -7,6 +8,11 @@ import type {
   CurrencyQuote,
   Goal,
   Holiday,
+  Order,
+  OrderStatus,
+  Plan,
+  Product,
+  ProductType,
   Project,
   Task,
   TaskStatus,
@@ -139,6 +145,9 @@ export const api = {
         body: JSON.stringify(input),
       }),
     deleteMe: () => request<{ message: string }>('/users/me', { method: 'DELETE' }),
+    list: () => request<AdminUser[]>('/users'),
+    setPlan: (id: string, plan: string) =>
+      request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),
   },
 
   categories: {
@@ -237,5 +246,29 @@ export const api = {
     currency: (pairs = 'USD-BRL,EUR-BRL') =>
       request<CurrencyQuote[]>(`/integrations/currency${query({ pairs })}`),
     holidays: (year: number) => request<Holiday[]>(`/integrations/holidays/${year}`),
+  },
+
+  catalog: {
+    plans: () => request<Plan[]>('/catalog/plans'),
+    products: (type?: string) => request<Product[]>(`/catalog/products${query({ type })}`),
+    product: (slug: string) => request<Product>(`/catalog/products/${slug}`),
+    createProduct: (input: Partial<Product> & { title: string; type: ProductType; price: number }) =>
+      request<Product>('/catalog/products', { method: 'POST', body: JSON.stringify(input) }),
+    updateProduct: (id: string, input: Partial<Product>) =>
+      request<Product>(`/catalog/products/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    removeProduct: (id: string) =>
+      request<{ id: string; removed?: boolean; archived?: boolean }>(`/catalog/products/${id}`, {
+        method: 'DELETE',
+      }),
+  },
+
+  orders: {
+    mine: () => request<Order[]>('/orders'),
+    create: (productId: string) =>
+      request<Order>('/orders', { method: 'POST', body: JSON.stringify({ productId }) }),
+    cancel: (id: string) => request<Order>(`/orders/${id}/cancel`, { method: 'PATCH' }),
+    all: (status?: string) => request<Order[]>(`/orders/admin/all${query({ status })}`),
+    setStatus: (id: string, status: OrderStatus) =>
+      request<Order>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   },
 }

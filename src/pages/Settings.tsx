@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { formatDate, formatPercent } from '@/lib/format'
 import { annualFromMonthlySeries } from '@/lib/finance'
+import { planLabel } from '@/lib/catalog'
 import { useAuth } from '@/stores/auth'
 import type { Bucket, Category, TransactionType } from '@/types'
 import {
@@ -200,8 +201,9 @@ export function Settings() {
         <div className="flex items-center gap-3">
           <Avatar name={user?.name ?? 'Conta'} size={44} />
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="font-semibold">{user?.name}</p>
+              <Badge tone="neutral">{planLabel(user?.plan)}</Badge>
               {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
             </div>
             <p className="text-sm text-ink-500">{user?.email}</p>
@@ -507,7 +509,7 @@ export function Settings() {
 
           <Field label="Cor" htmlFor="category-color">
             <div className="flex items-center gap-2">
-              <span className="grid h-10 w-10 place-items-center rounded-lg border border-ink-300 bg-white">
+              <span className="grid h-10 w-10 place-items-center rounded-lg border border-ink-300 bg-surface">
                 <span className="h-5 w-5 rounded-full" style={{ backgroundColor: categoryColor }} />
               </span>
               <Input

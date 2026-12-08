@@ -149,7 +149,7 @@ export function TransactionFormModal({
             className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
               type === 'expense'
                 ? 'border-red-300 bg-red-50 text-red-700'
-                : 'border-ink-300 bg-white text-ink-600 hover:bg-canvas'
+                : 'border-ink-300 bg-surface text-ink-600 hover:bg-canvas'
             }`}
           >
             Despesa
@@ -160,7 +160,7 @@ export function TransactionFormModal({
             className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
               type === 'income'
                 ? 'border-brand-300 bg-brand-50 text-brand-700'
-                : 'border-ink-300 bg-white text-ink-600 hover:bg-canvas'
+                : 'border-ink-300 bg-surface text-ink-600 hover:bg-canvas'
             }`}
           >
             Receita

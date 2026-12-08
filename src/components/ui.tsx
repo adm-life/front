@@ -6,7 +6,7 @@ const buttonStyles = {
   base: 'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2',
   variant: {
     primary: 'bg-brand-600 text-white hover:bg-brand-700',
-    secondary: 'border border-ink-300 bg-white text-ink-800 hover:bg-canvas',
+    secondary: 'border border-ink-300 bg-surface text-ink-800 hover:bg-canvas',
     ghost: 'text-ink-600 hover:bg-ink-300/25 hover:text-ink-900',
     danger: 'bg-[#dc2626] text-white hover:bg-[#b91c1c]',
     link: 'text-brand-700 underline-offset-4 hover:underline',
@@ -40,7 +40,7 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
   return (
     <input
       className={cn(
-        'h-10 w-full rounded-lg border border-ink-300 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-canvas',
+        'h-10 w-full rounded-lg border border-ink-300 bg-surface px-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-canvas',
         className,
       )}
       {...props}
@@ -52,7 +52,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       className={cn(
-        'w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
+        'w-full rounded-lg border border-ink-300 bg-surface px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
         className,
       )}
       {...props}
@@ -64,7 +64,7 @@ export function Select({ className, children, ...props }: ComponentProps<'select
   return (
     <select
       className={cn(
-        'h-10 w-full rounded-lg border border-ink-300 bg-white px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
+        'h-10 w-full rounded-lg border border-ink-300 bg-surface px-3 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20',
         className,
       )}
       {...props}
@@ -105,7 +105,7 @@ export function Field({
 }
 
 export function Card({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('rounded-card border border-ink-300/70 bg-white shadow-card', className)} {...props} />
+  return <div className={cn('rounded-card border border-ink-300/70 bg-surface shadow-card', className)} {...props} />
 }
 
 export function Badge({
@@ -171,7 +171,7 @@ export function Switch({
     >
       <span
         className={cn(
-          'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
+          'inline-block h-5 w-5 transform rounded-full bg-surface shadow transition-transform',
           checked ? 'translate-x-5' : 'translate-x-0.5',
         )}
       />
@@ -218,7 +218,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn('relative w-full animate-fade-up rounded-t-2xl bg-white shadow-float sm:rounded-2xl', width)}
+        className={cn('relative w-full animate-fade-up rounded-t-2xl bg-surface shadow-float sm:rounded-2xl', width)}
       >
         <div className="flex items-start justify-between gap-4 border-b border-ink-300/70 p-5">
           <div>
@@ -248,7 +248,7 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-ink-300 bg-white/60 px-6 py-14 text-center">
+    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-ink-300 bg-surface/60 px-6 py-14 text-center">
       {icon ? <div className="mb-3 text-brand-600">{icon}</div> : null}
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-ink-500">{description}</p>
@@ -357,7 +357,7 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div className={cn('inline-flex rounded-lg border border-ink-300/70 bg-white p-0.5', className)}>
+    <div className={cn('inline-flex rounded-lg border border-ink-300/70 bg-surface p-0.5', className)}>
       {options.map((option) => (
         <button
           key={option.value}

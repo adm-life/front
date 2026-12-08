@@ -23,7 +23,7 @@ const highlights = [
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-full lg:grid-cols-2">
-      <div className="flex min-h-full flex-col bg-white">
+      <div className="flex min-h-full flex-col bg-surface">
         <div className="flex items-center px-6 py-5">
           <Logo />
         </div>

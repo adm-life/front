@@ -20,6 +20,9 @@ const Projects = lazy(() => import('@/pages/Projects').then((module) => ({ defau
 const Library = lazy(() => import('@/pages/Library').then((module) => ({ default: module.Library })))
 const Videos = lazy(() => import('@/pages/Videos').then((module) => ({ default: module.Videos })))
 const Curatorship = lazy(() => import('@/pages/Curatorship').then((module) => ({ default: module.Curatorship })))
+const Store = lazy(() => import('@/pages/Store').then((module) => ({ default: module.Store })))
+const Plans = lazy(() => import('@/pages/Plans').then((module) => ({ default: module.Plans })))
+const Admin = lazy(() => import('@/pages/Admin').then((module) => ({ default: module.Admin })))
 const Settings = lazy(() => import('@/pages/Settings').then((module) => ({ default: module.Settings })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((module) => ({ default: module.NotFound })))
 
@@ -93,9 +96,12 @@ export default function App() {
                 <Route path="projetos" element={<Projects />} />
                 <Route path="biblioteca" element={<Library />} />
                 <Route path="videos" element={<Videos />} />
+                <Route path="loja" element={<Store />} />
+                <Route path="planos" element={<Plans />} />
                 <Route path="configuracoes" element={<Settings />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="curadoria" element={<Curatorship />} />
+                  <Route path="gestao" element={<Admin />} />
                 </Route>
               </Route>
             </Route>

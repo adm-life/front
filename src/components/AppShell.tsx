@@ -9,10 +9,14 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   PiggyBank,
   Plus,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Sun,
   Target,
   TrendingUp,
   X,
@@ -21,6 +25,8 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
+import { useTheme } from '@/stores/theme'
+import { planLabel } from '@/lib/catalog'
 import { Avatar, Badge, Button } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 
@@ -61,12 +67,20 @@ const groups: NavGroup[] = [
       { to: '/videos', label: 'Vídeos', icon: Youtube },
     ],
   },
+  {
+    label: 'Kalisto',
+    items: [
+      { to: '/loja', label: 'Loja', icon: ShoppingBag },
+      { to: '/planos', label: 'Meu plano', icon: Sparkles },
+    ],
+  },
 ]
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
   const { user, logout } = useAuth()
+  const { theme, toggle: toggleTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -74,7 +88,10 @@ export function AppShell() {
     user?.role === 'admin'
       ? {
           label: 'Administração',
-          items: [{ to: '/curadoria', label: 'Curadoria', icon: ShieldCheck }],
+          items: [
+            { to: '/curadoria', label: 'Curadoria', icon: ShieldCheck },
+            { to: '/gestao', label: 'Gestão da loja', icon: ShoppingBag },
+          ],
         }
       : null
 
@@ -99,7 +116,7 @@ export function AppShell() {
       <nav className="scrollbar-thin mt-2 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {allGroups.map((group) => (
           <div key={group.label}>
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-400">
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-500">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -127,7 +144,7 @@ export function AppShell() {
         ))}
 
         <div>
-          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-400">Conta</p>
+          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-500">Conta</p>
           <NavLink
             to="/configuracoes"
             onClick={() => setMobileOpen(false)}
@@ -148,7 +165,7 @@ export function AppShell() {
         <div className="rounded-lg bg-brand-50 p-3">
           <p className="text-[11px] font-semibold text-brand-800">Cálculos no seu navegador</p>
           <p className="mt-1 text-[11px] leading-relaxed text-brand-800/75">
-            Simulações, gráficos e arquivos são gerados localmente. A API guarda apenas os dados brutos.
+            Simulações, gráficos e arquivos são gerados localmente. Guardamos apenas os dados brutos.
           </p>
         </div>
       </div>
@@ -157,7 +174,7 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-full bg-canvas">
-      <aside className="hidden w-60 shrink-0 border-r border-ink-300/70 bg-white lg:block">{sidebar}</aside>
+      <aside className="hidden w-60 shrink-0 border-r border-ink-300/70 bg-surface lg:block">{sidebar}</aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -166,7 +183,7 @@ export function AppShell() {
             onClick={() => setMobileOpen(false)}
             aria-label="Fechar menu"
           />
-          <div className="relative h-full w-72 border-r border-ink-300/70 bg-white shadow-float">
+          <div className="relative h-full w-72 border-r border-ink-300/70 bg-surface shadow-float">
             <button
               className="absolute right-3 top-4 rounded-lg p-1.5 text-ink-500 hover:bg-canvas"
               onClick={() => setMobileOpen(false)}
@@ -180,7 +197,7 @@ export function AppShell() {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-ink-300/70 bg-white/90 px-4 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-ink-300/70 bg-surface/90 px-4 backdrop-blur lg:px-6">
           <button
             className="rounded-lg p-2 text-ink-600 hover:bg-canvas lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -191,11 +208,39 @@ export function AppShell() {
 
           <div className="hidden items-center gap-2 text-sm text-ink-500 md:flex">
             <span>{current?.group ?? 'Kalisto'}</span>
-            <span className="text-ink-300">/</span>
+            <span className="text-ink-400">/</span>
             <span className="font-medium text-ink-800">{current?.label ?? 'Painel'}</span>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <Badge tone="brand" className="hidden sm:inline-flex">
+              {planLabel(user?.plan)}
+            </Badge>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Desativar modo escuro' : 'Ativar modo escuro'}
+              title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+              onClick={toggleTheme}
+              className={cn(
+                'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200',
+                theme === 'dark'
+                  ? 'border-brand-700 bg-brand-700'
+                  : 'border-ink-300 bg-ink-300/50 hover:bg-ink-300/70',
+              )}
+            >
+              <span
+                className={cn(
+                  'pointer-events-none absolute left-1 grid h-5 w-5 place-items-center rounded-full bg-surface text-ink-700 shadow-sm transition-transform duration-200',
+                  theme === 'dark' ? 'translate-x-5 text-accent-300' : 'translate-x-0 text-accent-500',
+                )}
+              >
+                {theme === 'dark' ? <Moon size={12} /> : <Sun size={12} />}
+              </span>
+            </button>
+
             <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/lancamentos?novo=1')}>
               <Plus size={15} /> Novo lançamento
             </Button>
@@ -218,10 +263,11 @@ export function AppShell() {
                     aria-label="Fechar menu"
                     onClick={() => setUserMenu(false)}
                   />
-                  <div className="absolute right-0 top-11 z-20 w-56 rounded-xl border border-ink-300/70 bg-white p-1.5 shadow-float">
+                  <div className="absolute right-0 top-11 z-20 w-56 rounded-xl border border-ink-300/70 bg-surface p-1.5 shadow-float">
                     <div className="px-2 py-1.5">
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-medium">{user?.name}</p>
+                        <Badge tone="neutral">{planLabel(user?.plan)}</Badge>
                         {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
                       </div>
                       <p className="truncate text-xs text-ink-500">{user?.email}</p>

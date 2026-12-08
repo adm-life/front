@@ -145,7 +145,7 @@ export function Videos() {
                   loading="lazy"
                 />
                 <span className="absolute inset-0 grid place-items-center bg-ink-900/25 opacity-90 transition-opacity group-hover:bg-ink-900/40">
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-brand-700 shadow-lg">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-surface/90 text-brand-700 shadow-lg">
                     <Play size={18} className="ml-0.5" />
                   </span>
                 </span>

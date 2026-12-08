@@ -299,7 +299,7 @@ export function Simulators() {
             ) : null}
           </Card>
 
-          <div className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-white px-3 py-2 text-xs text-ink-500">
+          <div className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-surface px-3 py-2 text-xs text-ink-500">
             <Info size={14} className="mt-0.5 shrink-0" />
             O CET é uma aproximação calculada por fluxo de caixa (TIR mensal) com as tarifas informadas. Não substitui a
             proposta oficial da instituição financeira.
@@ -379,15 +379,15 @@ export function Simulators() {
               </div>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
+                <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
                   <p className="text-xs text-ink-500">À vista com desconto</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.cashWithDiscount)}</p>
                 </div>
-                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
+                <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
                   <p className="text-xs text-ink-500">Parcela</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.installmentValue)}</p>
                 </div>
-                <div className="min-w-0 rounded-lg bg-white/80 p-3.5">
+                <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
                   <p className="text-xs text-ink-500">Valor presente das parcelas</p>
                   <p className="text-lg font-semibold tabular-nums">{formatCurrency(comparison.presentValueInstallments)}</p>
                 </div>

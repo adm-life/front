@@ -59,18 +59,21 @@ npm run preview
 | `/projetos` | Kanban de projetos pessoais vinculados a metas |
 | `/biblioteca` | Livros gratuitos/domínio público (links de PDF) |
 | `/videos` | Trilhas: Finanças, Saúde e bem-estar, Estilo e vestimenta |
+| `/loja` | Cursos, orientações, acompanhamentos e consultorias |
+| `/planos` | Plano atual, comparação de planos e histórico de compras |
 | `/configuracoes` | Perfil, senha, categorias 50-30-20, dados públicos, exclusão de conta |
 | `/curadoria` | Exclusivo para `admin`: gerencia livros e vídeos |
+| `/gestao` | Exclusivo para `admin`: serviços da loja, pedidos e planos dos usuários |
 
 ## Estrutura
 
 ```
 src/
   components/   AppShell, AuthLayout, Logo, MonthPicker, design system (ui.tsx)
-  lib/          api (cliente tipado), finance (cálculos), csv, export, format, utils
+  lib/          api (cliente tipado), finance (cálculos), csv, export, format, catalog, utils
   pages/        uma página por rota + modais de lançamento/importação
-  stores/       auth (Zustand + persist em kalisto.auth)
-  styles/       globals.css
+  stores/       auth (Zustand + persist em kalisto.auth), theme (modo claro/escuro)
+  styles/       globals.css (variáveis do tema claro/escuro)
   types.ts      contrato de dados espelhando a API
 ```
 
@@ -78,6 +81,11 @@ src/
 
 - Sessão: JWT de 7 dias em `localStorage` (chave `kalisto.auth`), enviado como
   `Authorization: Bearer`.
+- Tema: o botão na barra superior alterna claro/escuro e salva em `kalisto.theme`. Na primeira
+  visita o tema segue o sistema (`prefers-color-scheme`), e o CSS aplica antes do primeiro render
+  para não piscar.
+- Plano do usuário vem no `user.plan` (`free` por padrão). A loja mostra `owned`/`accessUrl`
+  apenas para serviços comprados; a confirmação do pagamento é feita em `/gestao`.
 - `status: paid` entra nos saldos realizados; `pending` fica como compromisso e aparece nos
   alertas.
 - Orçamentos: `month: "YYYY-MM"` vale para um mês; `month: null` é recorrente. O alerta de 80%

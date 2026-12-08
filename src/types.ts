@@ -5,6 +5,7 @@ export interface User {
   name: string
   email: string
   role: Role
+  plan: string
 }
 
 export interface AuthSession {
@@ -146,4 +147,64 @@ export interface Holiday {
   date: string
   name: string
   type: string
+}
+
+export interface Plan {
+  id: string
+  code: string
+  name: string
+  tagline: string
+  priceMonthly: number
+  features: string[]
+  highlight: boolean
+  position: number
+  active: boolean
+}
+
+export type ProductType = 'course' | 'orientation' | 'mentorship' | 'consulting'
+
+export interface Product {
+  id: string
+  slug: string
+  type: ProductType
+  title: string
+  summary: string
+  description: string | null
+  price: number
+  compareAtPrice: number | null
+  durationLabel: string | null
+  formatLabel: string | null
+  includes: string[]
+  accessUrl: string | null
+  featured: boolean
+  active: boolean
+  position: number
+  owned: boolean
+}
+
+export type OrderStatus = 'pending' | 'paid' | 'canceled' | 'refunded'
+
+export interface Order {
+  id: string
+  userId: string
+  productId: string
+  productTitle: string
+  productType: ProductType
+  amount: number
+  status: OrderStatus
+  paymentMethod: 'pix' | 'card' | 'manual' | 'contact'
+  notes: string | null
+  paidAt: string | null
+  createdAt: string
+  userName?: string
+  userEmail?: string
+}
+
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  role: Role
+  plan: string
+  createdAt: string
 }

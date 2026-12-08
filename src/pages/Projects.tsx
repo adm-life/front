@@ -302,7 +302,7 @@ export function Projects() {
                             draggable
                             onDragStart={() => setDragging(task)}
                             onDragEnd={() => setDragging(null)}
-                            className="group cursor-grab rounded-lg border border-ink-300/70 bg-white p-2.5 shadow-sm active:cursor-grabbing"
+                            className="group cursor-grab rounded-lg border border-ink-300/70 bg-surface p-2.5 shadow-sm active:cursor-grabbing"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <p
