@@ -7,8 +7,10 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Users,
+  Webhook,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
@@ -16,10 +18,11 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
   PRODUCT_TYPE_LABELS,
+  normalizePlan,
   planLabel,
 } from '@/lib/catalog'
 import { formatCurrency, formatDate } from '@/lib/format'
-import type { Order, OrderStatus, Product, ProductType } from '@/types'
+import type { Order, OrderStatus, Plan, Product, ProductType } from '@/types'
 import {
   Badge,
   Button,
@@ -31,10 +34,11 @@ import {
   PageHeader,
   Segmented,
   Select,
+  Switch,
   Textarea,
 } from '@/components/ui'
 
-type Tab = 'products' | 'orders' | 'users'
+type Tab = 'products' | 'orders' | 'users' | 'plans'
 
 const PRODUCT_TYPES = Object.keys(PRODUCT_TYPE_LABELS) as ProductType[]
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'paid', 'canceled', 'refunded']
@@ -89,6 +93,47 @@ function toForm(product: Product): ProductForm {
   }
 }
 
+interface PlanForm {
+  id: string | null
+  code: string
+  name: string
+  tagline: string
+  priceMonthly: string
+  features: string
+  exportData: boolean
+  highlight: boolean
+  active: boolean
+  position: string
+}
+
+const EMPTY_PLAN_FORM: PlanForm = {
+  id: null,
+  code: '',
+  name: '',
+  tagline: '',
+  priceMonthly: '0',
+  features: '',
+  exportData: false,
+  highlight: false,
+  active: true,
+  position: '0',
+}
+
+function toPlanForm(plan: Plan): PlanForm {
+  return {
+    id: plan.id,
+    code: plan.code,
+    name: plan.name,
+    tagline: plan.tagline,
+    priceMonthly: String(plan.priceMonthly),
+    features: plan.features.join('\n'),
+    exportData: plan.entitlements?.exportData ?? false,
+    highlight: plan.highlight,
+    active: plan.active,
+    position: String(plan.position),
+  }
+}
+
 export function Admin() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('products')
@@ -96,6 +141,8 @@ export function Admin() {
   const [form, setForm] = useState<ProductForm | null>(null)
   const [formError, setFormError] = useState('')
   const [deleting, setDeleting] = useState<Product | null>(null)
+  const [planForm, setPlanForm] = useState<PlanForm | null>(null)
+  const [planError, setPlanError] = useState('')
 
   const { data: products = [] } = useQuery({
     queryKey: ['catalog', 'products'],
@@ -105,6 +152,17 @@ export function Admin() {
   const { data: orders = [] } = useQuery({ queryKey: ['orders', 'all'], queryFn: () => api.orders.all() })
 
   const { data: users = [] } = useQuery({ queryKey: ['users', 'all'], queryFn: api.users.list })
+
+  const { data: plans = [] } = useQuery({
+    queryKey: ['catalog', 'plans', 'admin'],
+    queryFn: () => api.catalog.plans(true),
+  })
+
+  const { data: webhookEvents = [] } = useQuery({
+    queryKey: ['webhooks', 'events'],
+    queryFn: api.webhooks.events,
+    enabled: tab === 'plans',
+  })
 
   const filteredOrders = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -185,6 +243,48 @@ export function Admin() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const savePlan = useMutation({
+    mutationFn: async (data: PlanForm) => {
+      const payload = {
+        name: data.name.trim(),
+        tagline: data.tagline.trim(),
+        priceMonthly: Number(data.priceMonthly.replace(',', '.')) || 0,
+        features: data.features
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+        exportData: data.exportData,
+        highlight: data.highlight,
+        active: data.active,
+        position: Number(data.position) || 0,
+      }
+      if (data.id) return api.catalog.updatePlan(data.id, payload)
+      return api.catalog.createPlan({ ...payload, code: data.code.trim() })
+    },
+    onSuccess: () => {
+      toast.success(planForm?.id ? 'Plano atualizado.' : 'Plano criado.')
+      setPlanForm(null)
+      setPlanError('')
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'plans'] })
+    },
+    onError: (error: Error) => setPlanError(error.message),
+  })
+
+  function onSubmitPlan(event: FormEvent) {
+    event.preventDefault()
+    if (!planForm) return
+    if (planForm.name.trim().length < 2) {
+      setPlanError('Informe o nome do plano.')
+      return
+    }
+    if (!planForm.id && !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(planForm.code.trim().toLowerCase())) {
+      setPlanError('Código inválido: use minúsculas, números, - ou _ (2 a 32 caracteres).')
+      return
+    }
+    setPlanError('')
+    savePlan.mutate(planForm)
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!form) return
@@ -199,8 +299,8 @@ export function Admin() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Gestão da loja"
-        description="Cadastre cursos, orientações, acompanhamentos e consultorias, confirme pagamentos e ajuste o plano dos usuários."
+        title="Gestão da plataforma"
+        description="Serviços, pedidos, usuários, planos e webhooks da assinatura."
         actions={
           <Segmented
             value={tab}
@@ -212,6 +312,7 @@ export function Admin() {
               { value: 'products', label: `Serviços (${products.length})` },
               { value: 'orders', label: `Pedidos (${orders.length})` },
               { value: 'users', label: `Usuários (${users.length})` },
+              { value: 'plans', label: `Planos (${plans.length})` },
             ]}
           />
         }
@@ -222,7 +323,7 @@ export function Admin() {
         pedido fica como “Liberado”.
       </div>
 
-      {tab !== 'products' ? (
+      {tab === 'orders' || tab === 'users' ? (
         <div className="relative max-w-sm">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
           <Input
@@ -309,7 +410,7 @@ export function Admin() {
             </div>
           )}
         </Card>
-      ) : (
+      ) : tab === 'users' ? (
         <Card className="overflow-hidden">
           {filteredUsers.length === 0 ? (
             <div className="p-6">
@@ -333,13 +434,13 @@ export function Admin() {
                   </div>
                   <Badge tone="neutral">{planLabel(user.plan)}</Badge>
                   <Select
-                    value={user.plan}
+                    value={normalizePlan(user.plan)}
                     onChange={(event) => setPlan.mutate({ id: user.id, plan: event.target.value })}
                     className="h-9 w-32"
                     aria-label={`Plano de ${user.name}`}
                   >
                     <option value="free">Free</option>
-                    <option value="plus">Plus</option>
+                    <option value="basic">Basic</option>
                     <option value="pro">Pro</option>
                   </Select>
                 </div>
@@ -347,6 +448,96 @@ export function Admin() {
             </div>
           )}
         </Card>
+      ) : (
+        <div className="space-y-4">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-ink-300/50 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold">Planos</p>
+                <p className="text-xs text-ink-500">
+                  O Free nunca exporta; Basic e Pro exportam todos os dados. O Admin controla o catálogo
+                  e os direitos de cada plano.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setPlanForm({ ...EMPTY_PLAN_FORM })}>
+                <Plus size={15} /> Novo plano
+              </Button>
+            </div>
+
+            {plans.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<Sparkles size={22} />}
+                  title="Nenhum plano"
+                  description="Crie o primeiro plano da plataforma."
+                />
+              </div>
+            ) : (
+              <div className="divide-y divide-ink-300/40">
+                {plans.map((plan) => (
+                  <div key={plan.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-sm font-medium">{plan.name}</p>
+                        <Badge tone="neutral">{plan.code}</Badge>
+                        {plan.active ? (
+                          <Badge tone="success">Ativo</Badge>
+                        ) : (
+                          <Badge tone="danger">Inativo</Badge>
+                        )}
+                        {plan.highlight ? <Badge tone="accent">Recomendado</Badge> : null}
+                        <Badge tone={plan.entitlements?.exportData ? 'brand' : 'neutral'}>
+                          {plan.entitlements?.exportData ? 'Exporta' : 'Sem exportação'}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-xs text-ink-500">{plan.tagline || 'Sem descrição'}</p>
+                    </div>
+                    <span className="text-sm font-medium tabular-nums">
+                      {plan.priceMonthly === 0 ? 'Grátis' : `${formatCurrency(plan.priceMonthly)}/mês`}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setPlanForm(toPlanForm(plan))}
+                      aria-label={`Editar plano ${plan.name}`}
+                    >
+                      <Pencil size={15} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-ink-300/50 px-4 py-3">
+              <Webhook size={16} className="text-brand-600" />
+              <div>
+                <p className="text-sm font-semibold">Últimos webhooks</p>
+                <p className="text-xs text-ink-500">
+                  Eventos de pagamento recebidos. Reentregas do mesmo evento são ignoradas.
+                </p>
+              </div>
+            </div>
+            {webhookEvents.length === 0 ? (
+              <p className="px-4 py-4 text-xs text-ink-500">Nenhum evento recebido ainda.</p>
+            ) : (
+              <div className="divide-y divide-ink-300/40">
+                {webhookEvents.slice(0, 12).map((event) => (
+                  <div key={event.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-xs">
+                    <Badge tone="neutral">{event.provider}</Badge>
+                    <span className="font-medium text-ink-700">{event.type}</span>
+                    <span className="min-w-0 flex-1 truncate text-ink-500">{event.providerEventId}</span>
+                    <Badge tone={event.processedAt ? 'success' : 'warning'}>
+                      {event.processedAt ? 'Processado' : 'Pendente'}
+                    </Badge>
+                    <span className="text-ink-500">{formatDate(event.createdAt)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       )}
 
       <Modal
@@ -505,6 +696,129 @@ export function Admin() {
 
             {formError ? (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>
+            ) : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(planForm)}
+        onClose={() => {
+          setPlanForm(null)
+          setPlanError('')
+        }}
+        title={planForm?.id ? 'Editar plano' : 'Novo plano'}
+        description="O código é o nível aplicado ao usuário; o Free nunca exporta."
+        width="max-w-2xl"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPlanForm(null)
+                setPlanError('')
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="plan-form" disabled={savePlan.isPending}>
+              {savePlan.isPending ? 'Salvando…' : 'Salvar plano'}
+            </Button>
+          </>
+        }
+      >
+        {planForm ? (
+          <form id="plan-form" onSubmit={onSubmitPlan} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nome" htmlFor="plan-name">
+                <Input
+                  id="plan-name"
+                  value={planForm.name}
+                  onChange={(event) => setPlanForm({ ...planForm, name: event.target.value })}
+                  placeholder="Ex.: Basic"
+                />
+              </Field>
+              <Field
+                label="Código"
+                htmlFor="plan-code"
+                hint={planForm.id ? 'O código não muda depois de criado.' : 'Minúsculas, números, - ou _.'}
+              >
+                <Input
+                  id="plan-code"
+                  value={planForm.code}
+                  disabled={Boolean(planForm.id)}
+                  onChange={(event) => setPlanForm({ ...planForm, code: event.target.value })}
+                  placeholder="basic"
+                />
+              </Field>
+            </div>
+
+            <Field label="Descrição" htmlFor="plan-tagline">
+              <Input
+                id="plan-tagline"
+                value={planForm.tagline}
+                onChange={(event) => setPlanForm({ ...planForm, tagline: event.target.value })}
+                placeholder="Uma frase que aparece na tela de planos."
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Preço mensal (R$)" htmlFor="plan-price">
+                <Input
+                  id="plan-price"
+                  inputMode="decimal"
+                  value={planForm.priceMonthly}
+                  onChange={(event) => setPlanForm({ ...planForm, priceMonthly: event.target.value })}
+                />
+              </Field>
+              <Field label="Posição" htmlFor="plan-position" hint="Menor aparece primeiro.">
+                <Input
+                  id="plan-position"
+                  inputMode="numeric"
+                  value={planForm.position}
+                  onChange={(event) => setPlanForm({ ...planForm, position: event.target.value })}
+                />
+              </Field>
+            </div>
+
+            <Field label="Benefícios" htmlFor="plan-features" hint="Um por linha.">
+              <Textarea
+                id="plan-features"
+                rows={5}
+                value={planForm.features}
+                onChange={(event) => setPlanForm({ ...planForm, features: event.target.value })}
+              />
+            </Field>
+
+            <div className="grid gap-3 rounded-lg border border-ink-300/60 bg-canvas p-3 sm:grid-cols-3">
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <Switch
+                  checked={planForm.exportData}
+                  onChange={(checked) => setPlanForm({ ...planForm, exportData: checked })}
+                  label="Exportação de dados"
+                />
+                Exportação
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <Switch
+                  checked={planForm.highlight}
+                  onChange={(checked) => setPlanForm({ ...planForm, highlight: checked })}
+                  label="Recomendado"
+                />
+                Recomendado
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <Switch
+                  checked={planForm.active}
+                  onChange={(checked) => setPlanForm({ ...planForm, active: checked })}
+                  label="Ativo"
+                />
+                Ativo
+              </label>
+            </div>
+
+            {planError ? (
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{planError}</p>
             ) : null}
           </form>
         ) : null}

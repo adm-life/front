@@ -2,8 +2,13 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
 import type { BudgetProgress, CategorySlice, MonthSummary } from '@/lib/finance'
+import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
 import { formatCurrencyRaw, formatDate, monthLabel } from '@/lib/format'
 import type { Transaction } from '@/types'
+
+function assertExportAllowed(plan: string | null | undefined): void {
+  if (!canExportData(plan)) throw new Error(EXPORT_UPGRADE_HINT)
+}
 
 function transactionRows(transactions: Transaction[]) {
   return transactions.map((transaction) => [
@@ -17,7 +22,12 @@ function transactionRows(transactions: Transaction[]) {
   ])
 }
 
-export function exportTransactionsToXlsx(transactions: Transaction[], month: string): void {
+export function exportTransactionsToXlsx(
+  transactions: Transaction[],
+  month: string,
+  plan: string | null | undefined,
+): void {
+  assertExportAllowed(plan)
   const rows = transactions.map((transaction) => ({
     Data: formatDate(transaction.date),
     Descrição: transaction.title,
@@ -71,7 +81,8 @@ export interface PdfReportInput {
   budgets: BudgetProgress[]
 }
 
-export function exportReportPdf(input: PdfReportInput): void {
+export function exportReportPdf(input: PdfReportInput, plan: string | null | undefined): void {
+  assertExportAllowed(plan)
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
   let cursorY = 56

@@ -23,6 +23,7 @@ const Videos = lazy(() => import('@/pages/Videos').then((module) => ({ default: 
 const Curatorship = lazy(() => import('@/pages/Curatorship').then((module) => ({ default: module.Curatorship })))
 const Store = lazy(() => import('@/pages/Store').then((module) => ({ default: module.Store })))
 const Plans = lazy(() => import('@/pages/Plans').then((module) => ({ default: module.Plans })))
+const Export = lazy(() => import('@/pages/Export').then((module) => ({ default: module.Export })))
 const Admin = lazy(() => import('@/pages/Admin').then((module) => ({ default: module.Admin })))
 const Settings = lazy(() => import('@/pages/Settings').then((module) => ({ default: module.Settings })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((module) => ({ default: module.NotFound })))
@@ -103,6 +104,7 @@ export default function App() {
                 <Route path="videos" element={<Videos />} />
                 <Route path="loja" element={<Store />} />
                 <Route path="planos" element={<Plans />} />
+                <Route path="exportar" element={<Export />} />
                 <Route path="configuracoes" element={<Settings />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="curadoria" element={<Curatorship />} />

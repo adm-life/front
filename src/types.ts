@@ -156,6 +156,9 @@ export interface Plan {
   tagline: string
   priceMonthly: number
   features: string[]
+  entitlements: {
+    exportData: boolean
+  }
   highlight: boolean
   position: number
   active: boolean
@@ -206,5 +209,53 @@ export interface AdminUser {
   email: string
   role: Role
   plan: string
+  createdAt: string
+}
+
+export interface ExportSubscription {
+  provider: string
+  planType: string
+  status: string
+  currentPeriodStart: string | null
+  currentPeriodEnd: string | null
+  cancelAtPeriodEnd: boolean
+}
+
+export interface ExportBundle {
+  generatedAt: string
+  user: {
+    id: string
+    name: string
+    email: string
+    role: Role
+    plan: string
+    createdAt: string
+  }
+  categories: Category[]
+  transactions: Transaction[]
+  budgets: Budget[]
+  goals: Goal[]
+  projects: Project[]
+  orders: Order[]
+  subscription: ExportSubscription | null
+}
+
+export interface ExportCapabilities {
+  plan: string
+  planName: string | null
+  canExport: boolean
+  formats: string[]
+  requiredPlans: string[]
+  subscriptionStatus: string | null
+  currentPeriodEnd: string | null
+}
+
+export interface WebhookEvent {
+  id: string
+  provider: string
+  providerEventId: string
+  type: string
+  payload: Record<string, unknown>
+  processedAt: string | null
   createdAt: string
 }

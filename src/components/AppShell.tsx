@@ -5,6 +5,7 @@ import {
   BookOpen,
   Calculator,
   ChevronDown,
+  Download,
   Eye,
   EyeOff,
   KanbanSquare,
@@ -75,6 +76,7 @@ const groups: NavGroup[] = [
     items: [
       { to: '/loja', label: 'Loja', icon: ShoppingBag },
       { to: '/planos', label: 'Meu plano', icon: Sparkles },
+      { to: '/exportar', label: 'Exportar dados', icon: Download },
     ],
   },
 ]
@@ -94,7 +96,7 @@ export function AppShell() {
           label: 'Administração',
           items: [
             { to: '/curadoria', label: 'Curadoria', icon: ShieldCheck },
-            { to: '/gestao', label: 'Gestão da loja', icon: ShoppingBag },
+            { to: '/gestao', label: 'Gestão', icon: Settings },
           ],
         }
       : null

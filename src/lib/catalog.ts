@@ -33,6 +33,26 @@ export const ORDER_STATUS_TONES: Record<OrderStatus, 'warning' | 'success' | 'ne
 }
 
 export function planLabel(plan: string | undefined): string {
-  if (!plan) return 'Free'
-  return plan.charAt(0).toUpperCase() + plan.slice(1)
+  const code = normalizePlan(plan)
+  if (!code) return 'Free'
+  return code.charAt(0).toUpperCase() + code.slice(1)
 }
+
+/** `plus` era o nome antigo do Basic — normaliza para não quebrar contas antigas. */
+export function normalizePlan(plan: string | null | undefined): string {
+  const code = String(plan ?? '').trim().toLowerCase()
+  if (!code) return 'free'
+  return code === 'plus' ? 'basic' : code
+}
+
+export function isPaidPlan(plan: string | null | undefined): boolean {
+  const code = normalizePlan(plan)
+  return code === 'basic' || code === 'pro'
+}
+
+/** Regra de produto: Free não exporta; Basic e Pro exportam tudo. */
+export function canExportData(plan: string | null | undefined): boolean {
+  return isPaidPlan(plan)
+}
+
+export const EXPORT_UPGRADE_HINT = 'A exportação completa está disponível nos planos Basic e Pro.'

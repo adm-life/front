@@ -38,11 +38,15 @@ import {
 } from '@/lib/finance'
 import { detectSubscriptions, subscriptionsTotal } from '@/lib/subscriptions'
 import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
+import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
+import { useAuth } from '@/stores/auth'
 import { Badge, Button, Card, EmptyState, PageHeader, Progress, Skeleton, StatCard } from '@/components/ui'
 import { MonthPicker } from '@/components/MonthPicker'
 
 export function Dashboard() {
   const [month, setMonth] = useState(currentMonth())
+  const user = useAuth((state) => state.user)
+  const canExport = canExportData(user?.plan)
 
   const { data: transactions = [], isLoading } = useQuery({
     queryKey: ['transactions', month],
@@ -98,11 +102,11 @@ export function Dashboard() {
   const subscriptionTotals = useMemo(() => subscriptionsTotal(subscriptions), [subscriptions])
 
   function handleExportXlsx() {
-    exportTransactionsToXlsx(transactions, month)
+    exportTransactionsToXlsx(transactions, month, user?.plan)
   }
 
   function handleExportPdf() {
-    exportReportPdf({ month, summary, transactions, byCategory, budgets: budgetRows })
+    exportReportPdf({ month, summary, transactions, byCategory, budgets: budgetRows }, user?.plan)
   }
 
   return (
@@ -113,10 +117,22 @@ export function Dashboard() {
         actions={
           <>
             <MonthPicker month={month} onChange={setMonth} />
-            <Button variant="secondary" size="md" onClick={handleExportXlsx} disabled={transactions.length === 0}>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleExportXlsx}
+              disabled={!canExport || transactions.length === 0}
+              title={canExport ? undefined : EXPORT_UPGRADE_HINT}
+            >
               <Download size={15} /> Excel
             </Button>
-            <Button variant="secondary" size="md" onClick={handleExportPdf} disabled={transactions.length === 0}>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleExportPdf}
+              disabled={!canExport || transactions.length === 0}
+              title={canExport ? undefined : EXPORT_UPGRADE_HINT}
+            >
               <FileText size={15} /> PDF
             </Button>
             <Link to="/lancamentos?novo=1">

@@ -572,7 +572,9 @@ export function Settings() {
         }
       >
         <p className="text-sm text-ink-600">
-          Esta ação é definitiva. Exporte seus lançamentos em Excel ou PDF antes de continuar, se precisar do histórico.
+          Esta ação é definitiva. Se você estiver no Basic ou Pro, baixe seus dados em{' '}
+          <strong className="text-ink-800">Exportar dados</strong> antes de continuar. No Free, faça upgrade
+          se precisar do histórico.
         </p>
       </Modal>
     </div>

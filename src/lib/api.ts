@@ -6,6 +6,8 @@ import type {
   Budget,
   Category,
   CurrencyQuote,
+  ExportBundle,
+  ExportCapabilities,
   Goal,
   Holiday,
   Order,
@@ -21,6 +23,7 @@ import type {
   TransactionStatus,
   User,
   Video,
+  WebhookEvent,
 } from '@/types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
@@ -249,7 +252,12 @@ export const api = {
   },
 
   catalog: {
-    plans: () => request<Plan[]>('/catalog/plans'),
+    plans: (includeInactive = false) =>
+      request<Plan[]>(`/catalog/plans${includeInactive ? '?all=1' : ''}`),
+    createPlan: (input: Partial<Plan> & { name: string }) =>
+      request<Plan>('/catalog/plans', { method: 'POST', body: JSON.stringify(input) }),
+    updatePlan: (id: string, input: Partial<Plan>) =>
+      request<Plan>(`/catalog/plans/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
     products: (type?: string) => request<Product[]>(`/catalog/products${query({ type })}`),
     product: (slug: string) => request<Product>(`/catalog/products/${slug}`),
     createProduct: (input: Partial<Product> & { title: string; type: ProductType; price: number }) =>
@@ -270,5 +278,14 @@ export const api = {
     all: (status?: string) => request<Order[]>(`/orders/admin/all${query({ status })}`),
     setStatus: (id: string, status: OrderStatus) =>
       request<Order>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  },
+
+  exports: {
+    capabilities: () => request<ExportCapabilities>('/export/capabilities'),
+    all: () => request<ExportBundle>('/export/all'),
+  },
+
+  webhooks: {
+    events: () => request<WebhookEvent[]>('/webhooks/payments/events'),
   },
 }

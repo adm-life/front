@@ -61,16 +61,18 @@ npm run preview
 | `/videos` | Trilhas: Finanças, Saúde e bem-estar, Estilo e vestimenta |
 | `/loja` | Cursos, orientações, acompanhamentos e consultorias |
 | `/planos` | Plano atual, comparação de planos e histórico de compras |
+| `/exportar` | Exportação completa dos dados em PDF/CSV (Basic e Pro; Free vê os botões desabilitados) |
 | `/configuracoes` | Perfil, senha, categorias 50-30-20, dados públicos, exclusão de conta |
 | `/curadoria` | Exclusivo para `admin`: gerencia livros e vídeos |
-| `/gestao` | Exclusivo para `admin`: serviços da loja, pedidos e planos dos usuários |
+| `/gestao` | Exclusivo para `admin`: serviços, pedidos, planos dos usuários, catálogo de planos e webhooks |
 
 ## Estrutura
 
 ```
 src/
   components/   AppShell, AuthLayout, Logo, MonthPicker, design system (ui.tsx)
-  lib/          api (cliente tipado), finance (cálculos), csv, export, format, catalog, utils
+  lib/          api (cliente tipado), finance (cálculos), csv, export (relatórios),
+                exportAll (PDF/CSV completos), format, catalog, utils
   pages/        uma página por rota + modais de lançamento/importação
   stores/       auth (Zustand + persist em kalisto.auth), theme (modo claro/escuro)
   styles/       globals.css (variáveis do tema claro/escuro)
@@ -92,8 +94,13 @@ src/
 - “Valor real” (simuladores) descobre o valor do produto a partir da entrada + parcelas, com juros
   simples ou compostos e taxas (TAC, IOF, seguro, registro) financiadas ou na entrada. Mostra o CET
   e compara com o preço à vista. Também é 100% no navegador.
-- Plano do usuário vem no `user.plan` (`free` por padrão). A loja mostra `owned`/`accessUrl`
-  apenas para serviços comprados; a confirmação do pagamento é feita em `/gestao`.
+- Plano do usuário vem no `user.plan` (`free` por padrão; `plus` antigo é exibido como Basic).
+  A loja mostra `owned`/`accessUrl` apenas para serviços comprados; a confirmação do pagamento é
+  feita em `/gestao`.
+- Exportação: Free não exporta; Basic e Pro exportam tudo. Os botões de `/exportar` ficam
+  desabilitados para o Free e as funções de geração (`lib/exportAll`) verificam o plano antes de
+  criar o arquivo. A API também recusa `/export/all` sem o direito, então a proteção não depende
+  só da interface.
 - `status: paid` entra nos saldos realizados; `pending` fica como compromisso e aparece nos
   alertas.
 - Orçamentos: `month: "YYYY-MM"` vale para um mês; `month: null` é recorrente. O alerta de 80%

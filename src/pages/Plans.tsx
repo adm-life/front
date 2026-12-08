@@ -4,7 +4,7 @@ import { ArrowRight, Check, Clock, Mail, ShoppingBag, Sparkles, X } from 'lucide
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES, productTypeLabel } from '@/lib/catalog'
+import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES, normalizePlan, productTypeLabel } from '@/lib/catalog'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import type { Plan } from '@/types'
@@ -24,13 +24,13 @@ export function Plans() {
 
   const { data: plans = [], isLoading } = useQuery({
     queryKey: ['catalog', 'plans'],
-    queryFn: api.catalog.plans,
+    queryFn: () => api.catalog.plans(),
   })
 
   const { data: orders = [] } = useQuery({ queryKey: ['orders', 'mine'], queryFn: api.orders.mine })
 
   const currentPlan = useMemo(
-    () => plans.find((plan) => plan.code === (user?.plan ?? 'free')) ?? plans[0] ?? null,
+    () => plans.find((plan) => plan.code === normalizePlan(user?.plan)) ?? plans[0] ?? null,
     [plans, user?.plan],
   )
 

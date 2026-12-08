@@ -19,6 +19,8 @@ import { api } from '@/lib/api'
 import { currentMonth, formatCurrency, formatDate } from '@/lib/format'
 import { summarize } from '@/lib/finance'
 import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
+import { canExportData, EXPORT_UPGRADE_HINT } from '@/lib/catalog'
+import { useAuth } from '@/stores/auth'
 import type { Transaction } from '@/types'
 import {
   Badge,
@@ -37,6 +39,8 @@ import { ImportCsvModal } from '@/pages/ImportCsvModal'
 
 export function Transactions() {
   const queryClient = useQueryClient()
+  const user = useAuth((state) => state.user)
+  const canExport = canExportData(user?.plan)
   const [params, setParams] = useSearchParams()
   const [month, setMonth] = useState(currentMonth())
   const [typeFilter, setTypeFilter] = useState('')
@@ -223,10 +227,10 @@ export function Transactions() {
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => exportTransactionsToXlsx(filtered, month)}
-              disabled={filtered.length === 0}
+              onClick={() => exportTransactionsToXlsx(filtered, month, user?.plan)}
+              disabled={!canExport || filtered.length === 0}
               aria-label="Exportar Excel"
-              title="Exportar Excel"
+              title={canExport ? 'Exportar Excel' : EXPORT_UPGRADE_HINT}
             >
               <Download size={15} />
             </Button>
@@ -234,11 +238,14 @@ export function Transactions() {
               variant="secondary"
               size="icon"
               onClick={() =>
-                exportReportPdf({ month, summary, transactions: filtered, byCategory: [], budgets: [] })
+                exportReportPdf(
+                  { month, summary, transactions: filtered, byCategory: [], budgets: [] },
+                  user?.plan,
+                )
               }
-              disabled={filtered.length === 0}
+              disabled={!canExport || filtered.length === 0}
               aria-label="Exportar PDF"
-              title="Exportar PDF"
+              title={canExport ? 'Exportar PDF' : EXPORT_UPGRADE_HINT}
             >
               <FileText size={15} />
             </Button>
