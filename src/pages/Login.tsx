@@ -25,7 +25,7 @@ export function Login() {
       toast.success(`Bem-vindo, ${session.user.name.split(' ')[0]}!`)
       navigate('/', { replace: true })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível entrar.')
+      setError(cause instanceof Error && cause.message ? cause.message : 'Falha no login. Tente novamente.')
     } finally {
       setLoading(false)
     }

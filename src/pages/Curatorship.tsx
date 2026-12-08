@@ -480,7 +480,7 @@ export function Curatorship() {
           </>
         }
       >
-        <p className="text-sm text-ink-600">O link do PDF não é afetado — apenas o cadastro no OrbeSaldo.</p>
+        <p className="text-sm text-ink-600">O link do PDF não é afetado — apenas o cadastro no Kalisto.</p>
       </Modal>
 
       <Modal

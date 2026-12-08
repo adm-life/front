@@ -32,7 +32,7 @@ export class ApiError extends Error {
 
 function readToken(): string | null {
   try {
-    const raw = localStorage.getItem('orbesaldo.auth')
+    const raw = localStorage.getItem('kalisto.auth') ?? localStorage.getItem('orbesaldo.auth')
     if (!raw) return null
     const parsed = JSON.parse(raw) as { state?: { token?: string | null } }
     return parsed.state?.token ?? null
@@ -47,21 +47,45 @@ interface Envelope<T> {
   message?: string
 }
 
+// Nunca expor mensagens técnicas do navegador/servidor para o usuário final.
+const TECHNICAL = /\b(fetch|network|econn|enotfound|etimedout|timeout|mongo|mongoose|undefined|null|typeerror|stack|socket|xhr|abort)\b/i
+
+function friendlyMessage(path: string, status: number, message?: string): string {
+  if (status === 401 && path === '/auth/login') return 'E-mail ou senha incorretos.'
+  if (status >= 500) return 'Tivemos um problema momentâneo. Tente de novo em instantes.'
+  if (status === 401) return 'Sua sessão expirou. Entre novamente.'
+  if (message && message.trim() && !TECHNICAL.test(message)) return message.trim()
+
+  if (status === 0) return 'Falha na conexão. Verifique sua internet e tente novamente.'
+  if (status === 400) return 'Confira os dados informados e tente novamente.'
+  if (status === 403) return 'Você não tem permissão para esta ação.'
+  if (status === 404) return 'Não encontramos o que você procura.'
+  if (status === 409) return 'Esse registro já existe.'
+  if (status === 429) return 'Muitas tentativas. Aguarde um instante e tente novamente.'
+  return 'Não foi possível concluir a solicitação.'
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = readToken()
-  const response = await fetch(`${API_PREFIX}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init.headers ?? {}),
-    },
-  })
+
+  let response: Response
+  try {
+    response = await fetch(`${API_PREFIX}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.headers ?? {}),
+      },
+    })
+  } catch {
+    throw new ApiError(friendlyMessage(path, 0), 0)
+  }
 
   const payload = (await response.json().catch(() => null)) as Envelope<T> | null
 
   if (!response.ok || !payload?.success) {
-    throw new ApiError(payload?.message ?? 'Não foi possível concluir a solicitação.', response.status)
+    throw new ApiError(friendlyMessage(path, response.status, payload?.message), response.status)
   }
 
   return payload.data as T
@@ -109,7 +133,7 @@ export const api = {
     me: () => request<User>('/users/me'),
     updateMe: (input: { name: string }) =>
       request<User>('/users/me', { method: 'PUT', body: JSON.stringify(input) }),
-    updatePassword: (input: { currentPassword: string; newPassword: string }) =>
+    updatePassword: (input: { newPassword: string }) =>
       request<{ message: string }>('/users/me/password', {
         method: 'PUT',
         body: JSON.stringify(input),

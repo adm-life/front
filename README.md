@@ -1,6 +1,6 @@
-# OrbeSaldo — Frontend
+# Kalisto — Frontend
 
-Interface do **OrbeSaldo**, uma plataforma de auto-organização financeira e qualidade de vida.
+Interface do **Kalisto**, uma plataforma de auto-organização financeira e qualidade de vida.
 Todo cálculo — saldos, 50-30-20, PRICE/SAC, CET aproximado, projeções com Selic/IPCA, comparação
 à vista × parcelado, importação de CSV e exportação PDF/Excel — roda no navegador. A API guarda
 apenas os dados brutos.
@@ -69,14 +69,14 @@ src/
   components/   AppShell, AuthLayout, Logo, MonthPicker, design system (ui.tsx)
   lib/          api (cliente tipado), finance (cálculos), csv, export, format, utils
   pages/        uma página por rota + modais de lançamento/importação
-  stores/       auth (Zustand + persist em orbesaldo.auth)
+  stores/       auth (Zustand + persist em kalisto.auth)
   styles/       globals.css
   types.ts      contrato de dados espelhando a API
 ```
 
 ## Regras importantes
 
-- Sessão: JWT de 7 dias em `localStorage` (chave `orbesaldo.auth`), enviado como
+- Sessão: JWT de 7 dias em `localStorage` (chave `kalisto.auth`), enviado como
   `Authorization: Bearer`.
 - `status: paid` entra nos saldos realizados; `pending` fica como compromisso e aparece nos
   alertas.

@@ -146,7 +146,7 @@ export function Library() {
       )}
 
       <p className="text-[11px] text-ink-400">
-        Os links abrem em uma nova aba. Nenhum arquivo é armazenado pelo OrbeSaldo.
+        Os links abrem em uma nova aba. Nenhum arquivo é armazenado pelo Kalisto.
       </p>
     </div>
   )

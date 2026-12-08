@@ -190,7 +190,7 @@ export function AppShell() {
           </button>
 
           <div className="hidden items-center gap-2 text-sm text-ink-500 md:flex">
-            <span>{current?.group ?? 'OrbeSaldo'}</span>
+            <span>{current?.group ?? 'Kalisto'}</span>
             <span className="text-ink-300">/</span>
             <span className="font-medium text-ink-800">{current?.label ?? 'Painel'}</span>
           </div>

@@ -51,7 +51,6 @@ export function Settings() {
   const [name, setName] = useState(user?.name ?? '')
   const [profileError, setProfileError] = useState('')
 
-  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordError, setPasswordError] = useState('')
@@ -135,10 +134,9 @@ export function Settings() {
   })
 
   const passwordMutation = useMutation({
-    mutationFn: () => api.users.updatePassword({ currentPassword, newPassword }),
+    mutationFn: () => api.users.updatePassword({ newPassword }),
     onSuccess: () => {
       toast.success('Senha atualizada.')
-      setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
       setPasswordError('')
@@ -293,16 +291,6 @@ export function Settings() {
               passwordMutation.mutate()
             }}
           >
-            <Field label="Senha atual" htmlFor="current-password">
-              <Input
-                id="current-password"
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                required
-              />
-            </Field>
             <Field label="Nova senha" htmlFor="new-password" hint="Mínimo de 8 caracteres.">
               <Input
                 id="new-password"

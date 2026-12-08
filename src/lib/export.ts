@@ -60,7 +60,7 @@ export function exportTransactionsToXlsx(transactions: Transaction[], month: str
   summary['!cols'] = [{ wch: 22 }, { wch: 20 }]
   XLSX.utils.book_append_sheet(workbook, summary, 'Resumo')
 
-  XLSX.writeFile(workbook, `orbesaldo-${month}.xlsx`)
+  XLSX.writeFile(workbook, `kalisto-${month}.xlsx`)
 }
 
 export interface PdfReportInput {
@@ -79,7 +79,7 @@ export function exportReportPdf(input: PdfReportInput): void {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(20)
   doc.setTextColor('#0e7c66')
-  doc.text('OrbeSaldo', 40, cursorY)
+  doc.text('Kalisto', 40, cursorY)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(11)
@@ -170,7 +170,7 @@ export function exportReportPdf(input: PdfReportInput): void {
       doc.setFontSize(8)
       doc.setTextColor('#94a3b8')
       doc.text(
-        `OrbeSaldo · página ${doc.getNumberOfPages()}`,
+        `Kalisto · página ${doc.getNumberOfPages()}`,
         pageWidth - 40,
         doc.internal.pageSize.getHeight() - 20,
         { align: 'right' },
@@ -181,5 +181,5 @@ export function exportReportPdf(input: PdfReportInput): void {
     },
   })
 
-  doc.save(`orbesaldo-relatorio-${input.month}.pdf`)
+  doc.save(`kalisto-relatorio-${input.month}.pdf`)
 }

@@ -34,7 +34,7 @@ export function Register() {
     try {
       const session = await api.auth.register({ name, email, password })
       setSession(session)
-      toast.success('Conta criada. Bem-vindo ao OrbeSaldo!')
+      toast.success('Conta criada. Bem-vindo ao Kalisto!')
       navigate('/', { replace: true })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível criar a conta.')
