@@ -54,7 +54,7 @@ npm run preview
 | `/lancamentos` | CRUD, filtros, status, importação CSV, exportação |
 | `/orcamentos` | Tetos por categoria (mensal ou recorrente) com alertas 80%/100% |
 | `/metas` | Metas com aportes e prazo |
-| `/simuladores` | Financiamento PRICE/SAC + “vale a pena parcelar?” com Selic |
+| `/simuladores` | Financiamento PRICE/SAC, “vale a pena parcelar?” com Selic e “posso comprar?” com a sua sobra típica |
 | `/projecoes` | “Quanto terei” e “quanto preciso”, com IPCA |
 | `/projetos` | Kanban de projetos pessoais vinculados a metas |
 | `/biblioteca` | Livros gratuitos/domínio público (links de PDF) |
@@ -84,6 +84,11 @@ src/
 - Tema: o botão na barra superior alterna claro/escuro e salva em `kalisto.theme`. Na primeira
   visita o tema segue o sistema (`prefers-color-scheme`), e o CSS aplica antes do primeiro render
   para não piscar.
+- Privacidade: o botão de olho esconde os valores em reais na tela (chave `kalisto.privacy`).
+  É só visual, não bloqueia nada. Não há biometria; se um dia houver verificação em duas etapas,
+  será por e-mail e sempre opcional.
+- Radar de assinaturas (painel) e “Posso comprar?” (simuladores) rodam sobre o histórico já
+  carregado, no navegador — nada novo vai para a API.
 - Plano do usuário vem no `user.plan` (`free` por padrão). A loja mostra `owned`/`accessUrl`
   apenas para serviços comprados; a confirmação do pagamento é feita em `/gestao`.
 - `status: paid` entra nos saldos realizados; `pending` fica como compromisso e aparece nos

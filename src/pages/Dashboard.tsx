@@ -9,6 +9,7 @@ import {
   Download,
   FileText,
   Plus,
+  Repeat,
   Scale,
   Sparkles,
   Wallet,
@@ -35,6 +36,7 @@ import {
   monthlySeries,
   summarize,
 } from '@/lib/finance'
+import { detectSubscriptions, subscriptionsTotal } from '@/lib/subscriptions'
 import { exportReportPdf, exportTransactionsToXlsx } from '@/lib/export'
 import { Badge, Button, Card, EmptyState, PageHeader, Progress, Skeleton, StatCard } from '@/components/ui'
 import { MonthPicker } from '@/components/MonthPicker'
@@ -75,8 +77,7 @@ export function Dashboard() {
   const alerts = budgetRows.filter((budget) => budget.level !== 'ok')
   const pending = transactions.filter((transaction) => transaction.status === 'pending')
 
-  const series = useMemo(() => {
-    const points = monthlySeries(rangeTransactions)
+  const series = useMemo(() => {    const points = monthlySeries(rangeTransactions)
     const months: string[] = []
     for (let index = 5; index >= 0; index -= 1) months.push(addMonths(month, -index))
     return months.map((key) => {
@@ -92,6 +93,9 @@ export function Dashboard() {
   const recent = [...transactions]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 7)
+
+  const subscriptions = useMemo(() => detectSubscriptions(rangeTransactions), [rangeTransactions])
+  const subscriptionTotals = useMemo(() => subscriptionsTotal(subscriptions), [subscriptions])
 
   function handleExportXlsx() {
     exportTransactionsToXlsx(transactions, month)
@@ -374,6 +378,48 @@ export function Dashboard() {
           </Card>
         </div>
       </div>
+
+      {subscriptions.length > 0 ? (
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-300/60 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <Repeat size={17} className="text-brand-600" />
+              <div>
+                <h2 className="text-base font-semibold">Radar de assinaturas</h2>
+                <p className="text-xs text-ink-500">
+                  Cobranças que se repetem todo mês nos últimos 6 meses.
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-semibold tabular-nums">
+                {formatCurrency(subscriptionTotals.monthly)}/mês
+              </p>
+              <p className="text-xs text-ink-500">{formatCurrency(subscriptionTotals.annual)} por ano</p>
+            </div>
+          </div>
+
+          <div className="grid gap-x-8 gap-y-2 px-5 py-4 sm:grid-cols-2">
+            {subscriptions.slice(0, 8).map((subscription) => (
+              <div key={subscription.key} className="flex items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate text-ink-700">{subscription.title}</span>
+                <span className="text-[11px] text-ink-400">{subscription.monthsSeen}×</span>
+                <span className="w-24 text-right tabular-nums text-ink-800">
+                  {formatCurrency(subscription.monthlyAmount)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <p className="border-t border-ink-300/50 px-5 py-2.5 text-[11px] leading-relaxed text-ink-500">
+            Detectado automaticamente pelo histórico. Se algo aí já foi cancelado,{' '}
+            <Link to="/lancamentos" className="font-medium text-brand-700 underline">
+              revise os lançamentos
+            </Link>{' '}
+            — o radar se ajusta sozinho.
+          </p>
+        </Card>
+      ) : null}
 
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-ink-300/60 px-5 py-3">

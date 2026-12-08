@@ -5,6 +5,8 @@ import {
   BookOpen,
   Calculator,
   ChevronDown,
+  Eye,
+  EyeOff,
   KanbanSquare,
   LayoutDashboard,
   LogOut,
@@ -26,6 +28,7 @@ import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { useTheme } from '@/stores/theme'
+import { usePrivacy } from '@/stores/privacy'
 import { planLabel } from '@/lib/catalog'
 import { Avatar, Badge, Button } from '@/components/ui'
 import { Logo } from '@/components/Logo'
@@ -81,6 +84,7 @@ export function AppShell() {
   const [userMenu, setUserMenu] = useState(false)
   const { user, logout } = useAuth()
   const { theme, toggle: toggleTheme } = useTheme()
+  const { hidden, toggle: toggleHidden } = usePrivacy()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -216,6 +220,20 @@ export function AppShell() {
             <Badge tone="brand" className="hidden sm:inline-flex">
               {planLabel(user?.plan)}
             </Badge>
+
+            <button
+              type="button"
+              aria-pressed={hidden}
+              aria-label={hidden ? 'Mostrar valores' : 'Ocultar valores'}
+              title={hidden ? 'Mostrar valores' : 'Ocultar valores'}
+              onClick={toggleHidden}
+              className={cn(
+                'grid h-9 w-9 place-items-center rounded-lg transition-colors',
+                hidden ? 'bg-ink-300/40 text-ink-800' : 'text-ink-500 hover:bg-canvas hover:text-ink-800',
+              )}
+            >
+              {hidden ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
 
             <button
               type="button"

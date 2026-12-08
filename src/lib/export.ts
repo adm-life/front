@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
 import type { BudgetProgress, CategorySlice, MonthSummary } from '@/lib/finance'
-import { formatCurrency, formatDate, monthLabel } from '@/lib/format'
+import { formatCurrencyRaw, formatDate, monthLabel } from '@/lib/format'
 import type { Transaction } from '@/types'
 
 function transactionRows(transactions: Transaction[]) {
@@ -13,7 +13,7 @@ function transactionRows(transactions: Transaction[]) {
     transaction.type === 'income' ? 'Receita' : 'Despesa',
     transaction.kind === 'fixed' ? 'Fixo' : 'Variável',
     transaction.status === 'paid' ? 'Pago' : 'Pendente',
-    formatCurrency(transaction.amount),
+    formatCurrencyRaw(transaction.amount),
   ])
 }
 
@@ -93,11 +93,11 @@ export function exportReportPdf(input: PdfReportInput): void {
     startY: cursorY,
     head: [['Resumo do mês', 'Valor']],
     body: [
-      ['Receitas pagas', formatCurrency(input.summary.income)],
-      ['Despesas pagas', formatCurrency(input.summary.expense)],
-      ['Saldo realizado', formatCurrency(input.summary.balance)],
-      ['Receitas pendentes', formatCurrency(input.summary.pendingIncome)],
-      ['Despesas pendentes', formatCurrency(input.summary.pendingExpense)],
+      ['Receitas pagas', formatCurrencyRaw(input.summary.income)],
+      ['Despesas pagas', formatCurrencyRaw(input.summary.expense)],
+      ['Saldo realizado', formatCurrencyRaw(input.summary.balance)],
+      ['Receitas pendentes', formatCurrencyRaw(input.summary.pendingIncome)],
+      ['Despesas pendentes', formatCurrencyRaw(input.summary.pendingExpense)],
     ],
     theme: 'grid',
     headStyles: { fillColor: [14, 124, 102] },
@@ -115,7 +115,7 @@ export function exportReportPdf(input: PdfReportInput): void {
       head: [['Categoria', 'Valor', 'Participação']],
       body: input.byCategory.map((item) => [
         item.name,
-        formatCurrency(item.value),
+        formatCurrencyRaw(item.value),
         `${item.share.toFixed(1)}%`,
       ]),
       theme: 'striped',
@@ -134,8 +134,8 @@ export function exportReportPdf(input: PdfReportInput): void {
       head: [['Orçamento', 'Teto', 'Usado', 'Uso']],
       body: input.budgets.map((budget) => [
         budget.categoryName,
-        formatCurrency(budget.limitAmount),
-        formatCurrency(budget.spent),
+        formatCurrencyRaw(budget.limitAmount),
+        formatCurrencyRaw(budget.spent),
         `${budget.percent.toFixed(1)}%`,
       ]),
       theme: 'striped',

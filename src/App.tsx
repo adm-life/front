@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { Toaster } from 'sonner'
 import { AppShell } from '@/components/AppShell'
 import { useAuth } from '@/stores/auth'
+import { usePrivacy } from '@/stores/privacy'
 import { api, ApiError } from '@/lib/api'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
@@ -74,6 +75,10 @@ function RequireAdmin() {
 }
 
 export default function App() {
+  // Assinatura única: quando o modo privacidade muda, a árvore toda redesenha
+  // e os formatadores de moeda aplicam a máscara.
+  usePrivacy((state) => state.hidden)
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

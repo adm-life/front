@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import {
   Calculator,
   CheckCircle2,
@@ -22,11 +23,27 @@ import {
 } from 'recharts'
 import { api } from '@/lib/api'
 import { parseAmount } from '@/lib/csv'
-import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
-import { compareCashVsInstallments, computeFinancing } from '@/lib/finance'
-import { Badge, Button, Card, Field, Input, PageHeader, Segmented, Select } from '@/components/ui'
+import { addMonths, currentMonth, formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
+import {
+  compareCashVsInstallments,
+  computeFinancing,
+  monthlySeries,
+  purchaseDecision,
+  summarize,
+} from '@/lib/finance'
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  PageHeader,
+  Progress,
+  Segmented,
+  Select,
+} from '@/components/ui'
 
-type Tab = 'financing' | 'installments'
+type Tab = 'financing' | 'installments' | 'buy'
 
 function toNumber(value: string): number {
   const parsed = parseAmount(value)
@@ -49,6 +66,25 @@ export function Simulators() {
   const [discount, setDiscount] = useState('10')
   const [installments, setInstallments] = useState('10')
   const [investmentRate, setInvestmentRate] = useState('')
+
+  // Posso comprar?
+  const [buyAmount, setBuyAmount] = useState('1.000,00')
+  const [buyInstallments, setBuyInstallments] = useState('1')
+
+  const { data: currentTransactions = [] } = useQuery({
+    queryKey: ['transactions', currentMonth()],
+    queryFn: () => api.transactions.list({ month: currentMonth() }),
+  })
+
+  const historyRange = useMemo(
+    () => ({ start: `${addMonths(currentMonth(), -3)}-01`, end: `${addMonths(currentMonth(), 1)}-01` }),
+    [],
+  )
+
+  const { data: historyTransactions = [] } = useQuery({
+    queryKey: ['transactions-range', historyRange.start, historyRange.end],
+    queryFn: () => api.transactions.list({ startDate: historyRange.start, endDate: historyRange.end }),
+  })
 
   const { data: selic } = useQuery({
     queryKey: ['integrations', 'selic'],
@@ -128,6 +164,63 @@ export function Simulators() {
 
   const parceladoBetter = comparison.better === 'installments'
 
+  // "Posso comprar?" — sobra do mês corrente e sobra típica dos meses fechados.
+  const buyMonthlyFree = useMemo(() => {
+    const summary = summarize(currentTransactions)
+    return Math.max(0, summary.balance - summary.pendingExpense)
+  }, [currentTransactions])
+
+  const buyTypicalFree = useMemo(() => {
+    const points = monthlySeries(historyTransactions).filter((point) => point.month !== currentMonth())
+    if (points.length === 0) return 0
+    const average = points.reduce((total, point) => total + point.balance, 0) / points.length
+    return Math.max(0, average)
+  }, [historyTransactions])
+
+  const decision = useMemo(
+    () =>
+      purchaseDecision({
+        amount: toNumber(buyAmount),
+        installments: toNumber(buyInstallments) || 1,
+        monthlyFree: buyMonthlyFree,
+        typicalFree: buyTypicalFree,
+      }),
+    [buyAmount, buyInstallments, buyMonthlyFree, buyTypicalFree],
+  )
+
+  const decisionShare = Math.round(decision.share * 100)
+
+  const verdict = !decision.hasData
+    ? {
+        tone: 'neutral' as const,
+        label: 'Sem histórico ainda',
+        message:
+          'Ainda não há sobra registrada suficiente para uma resposta personalizada. Registre receitas e despesas por um mês e volte aqui: a resposta passa a usar a sua realidade.',
+      }
+    : decision.level === 'ok'
+      ? {
+          tone: 'success' as const,
+          label: 'Cabe tranquilo',
+          message: `A parcela usa ${decisionShare}% da sua sobra típica. Dá para comprar sem apertar o mês — e ainda sobra espaço para as metas.`,
+        }
+      : decision.level === 'tight'
+        ? {
+            tone: 'warning' as const,
+            label: 'Dá, mas aperta',
+            message: `A parcela usa ${decisionShare}% da sua sobra típica. Cabe, mas qualquer imprevisto no mês fica sem folga.`,
+          }
+        : decision.level === 'risky'
+          ? {
+              tone: 'warning' as const,
+              label: 'Compromete quase tudo',
+              message: `A parcela consome ${decisionShare}% da sua sobra típica. Só vale se você já tiver reserva separada para o mês.`,
+            }
+          : {
+              tone: 'danger' as const,
+              label: 'Melhor não agora',
+              message: `A parcela consome ${decisionShare}% da sua sobra típica — mais do que sobra por mês. Vale juntar por alguns meses ou procurar uma versão mais barata.`,
+            }
+
   const tableRows = useMemo(() => {
     const rows = selected.schedule
     if (rows.length <= 24) return rows.map((row) => ({ ...row, key: row.month }))
@@ -148,6 +241,7 @@ export function Simulators() {
             options={[
               { value: 'financing', label: 'Financiamento' },
               { value: 'installments', label: 'Vale a pena parcelar?' },
+              { value: 'buy', label: 'Posso comprar?' },
             ]}
           />
         }
@@ -305,7 +399,7 @@ export function Simulators() {
             proposta oficial da instituição financeira.
           </div>
         </>
-      ) : (
+      ) : tab === 'installments' ? (
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-5 lg:col-span-1">
             <div className="flex items-center gap-2">
@@ -431,6 +525,81 @@ export function Simulators() {
               )}
             </Card>
           </div>
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Card className="p-5 lg:col-span-1">
+            <div className="flex items-center gap-2">
+              <ShoppingBag size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">A compra</h2>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <Field label="Valor total (R$)">
+                <Input inputMode="decimal" value={buyAmount} onChange={(event) => setBuyAmount(event.target.value)} />
+              </Field>
+              <Field label="Em quantas parcelas?" hint="Sem juros. Use 1 para pagamento à vista.">
+                <Input
+                  inputMode="numeric"
+                  value={buyInstallments}
+                  onChange={(event) => setBuyInstallments(event.target.value)}
+                />
+              </Field>
+            </div>
+
+            <div className="mt-4 rounded-lg bg-canvas p-3 text-[11px] leading-relaxed text-ink-500">
+              A resposta usa a sobra dos seus meses fechados e as contas pendentes deste mês. Tudo é calculado aqui no
+              navegador.
+            </div>
+          </Card>
+
+          <Card className="p-5 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Resposta</h2>
+              <Badge tone={verdict.tone}>{verdict.label}</Badge>
+            </div>
+
+            <p className="mt-2 text-sm leading-relaxed text-ink-600">{verdict.message}</p>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
+                <p className="text-xs text-ink-500">Parcela</p>
+                <p className="text-lg font-semibold tabular-nums">{formatCurrency(decision.installmentAmount)}</p>
+              </div>
+              <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
+                <p className="text-xs text-ink-500">Sobra típica por mês</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {decision.hasData ? formatCurrency(decision.baseFree) : '—'}
+                </p>
+              </div>
+              <div className="min-w-0 rounded-lg bg-surface/80 p-3.5">
+                <p className="text-xs text-ink-500">Compromete da sobra</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {decision.hasData ? formatPercent(decision.share * 100, 0) : '—'}
+                </p>
+              </div>
+            </div>
+
+            {decision.hasData ? (
+              <>
+                <Progress
+                  value={Math.min(100, decision.share * 100)}
+                  tone={decision.level === 'no' ? 'danger' : decision.level === 'ok' ? 'brand' : 'accent'}
+                  className="mt-4"
+                />
+                <p className="mt-2 text-xs text-ink-500">
+                  A compra inteira equivale a {formatNumber(decision.monthsOfSaving, 1)}{' '}
+                  {decision.monthsOfSaving === 1 ? 'mês' : 'meses'} da sua sobra típica.
+                </p>
+              </>
+            ) : null}
+
+            <div className="mt-4">
+              <Link to="/metas" className="text-xs font-medium text-brand-700 hover:underline">
+                Ver como isso afeta suas metas →
+              </Link>
+            </div>
+          </Card>
         </div>
       )}
 

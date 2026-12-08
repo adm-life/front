@@ -1,3 +1,5 @@
+import { valuesHidden } from '@/stores/privacy'
+
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
@@ -11,11 +13,24 @@ const compactCurrencyFormatter = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 })
 
+/** Máscara usada quando o modo privacidade está ligado. */
+const MASK = 'R$ ••••'
+
 export function formatCurrency(value: number): string {
+  if (valuesHidden()) return MASK
+  return currencyFormatter.format(Number.isFinite(value) ? value : 0)
+}
+
+/**
+ * Valor sempre visível — usado em arquivos exportados (PDF/Excel), onde a
+ * máscara de privacidade não faz sentido.
+ */
+export function formatCurrencyRaw(value: number): string {
   return currencyFormatter.format(Number.isFinite(value) ? value : 0)
 }
 
 export function formatCurrencyCompact(value: number): string {
+  if (valuesHidden()) return '••'
   return compactCurrencyFormatter.format(Number.isFinite(value) ? value : 0)
 }
 

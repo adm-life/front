@@ -389,7 +389,48 @@ export function goalProgress(goal: Goal): number {
   return Math.min(100, (goal.savedAmount / goal.targetAmount) * 100)
 }
 
-export function monthlyRateForMonths(annualPercent: number, months: number): number {
-  const monthly = annualToMonthlyRate(annualPercent) / 100
+export interface PurchaseDecisionInput {
+  amount: number
+  installments: number
+  /** Sobra do mês corrente já descontando as contas pendentes. */
+  monthlyFree: number
+  /** Média de sobra dos últimos meses (0 quando ainda não há histórico). */
+  typicalFree: number
+}
+
+export interface PurchaseDecisionResult {
+  installmentAmount: number
+  baseFree: number
+  /** Parcela ÷ sobra típica. */
+  share: number
+  /** Quantos meses de sobra a compra custa. */
+  monthsOfSaving: number
+  level: 'ok' | 'tight' | 'risky' | 'no'
+  hasData: boolean
+}
+
+/**
+ * "Posso comprar?" — compara a parcela com a sobra típica do usuário.
+ * Nada é enviado ao servidor: é só matemática sobre o histórico já carregado.
+ */
+export function purchaseDecision(input: PurchaseDecisionInput): PurchaseDecisionResult {
+  const amount = Math.max(0, input.amount)
+  const installments = Math.max(1, Math.round(input.installments || 1))
+  const installmentAmount = amount / installments
+  const baseFree = input.typicalFree > 0 ? input.typicalFree : Math.max(0, input.monthlyFree)
+  const hasData = baseFree > 0
+  const share = hasData ? installmentAmount / baseFree : 0
+  const monthsOfSaving = hasData ? amount / baseFree : 0
+
+  let level: PurchaseDecisionResult['level'] = 'no'
+  if (amount === 0) level = 'ok'
+  else if (hasData && share <= 0.3) level = 'ok'
+  else if (hasData && share <= 0.6) level = 'tight'
+  else if (hasData && share <= 1) level = 'risky'
+
+  return { installmentAmount, baseFree, share, monthsOfSaving, level, hasData }
+}
+
+export function monthlyRateForMonths(annualPercent: number, months: number): number {  const monthly = annualToMonthlyRate(annualPercent) / 100
   return (Math.pow(1 + monthly, months) - 1) * 100
 }
