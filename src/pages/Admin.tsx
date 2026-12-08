@@ -326,7 +326,6 @@ export function Admin() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
-                      {user.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
                     </div>
                     <p className="truncate text-xs text-ink-500">
                       {user.email} · desde {formatDate(user.createdAt)}

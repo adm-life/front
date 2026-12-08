@@ -268,7 +268,6 @@ export function AppShell() {
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-medium">{user?.name}</p>
                         <Badge tone="neutral">{planLabel(user?.plan)}</Badge>
-                        {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
                       </div>
                       <p className="truncate text-xs text-ink-500">{user?.email}</p>
                     </div>

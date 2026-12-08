@@ -204,7 +204,6 @@ export function Settings() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-semibold">{user?.name}</p>
               <Badge tone="neutral">{planLabel(user?.plan)}</Badge>
-              {user?.role === 'admin' ? <Badge tone="accent">admin</Badge> : null}
             </div>
             <p className="text-sm text-ink-500">{user?.email}</p>
           </div>
