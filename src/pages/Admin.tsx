@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CircleDollarSign,
   GraduationCap,
+  KeyRound,
   Layers,
   Pencil,
   Plus,
@@ -33,6 +34,7 @@ import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import type {
+  AdminUser,
   Order,
   OrderStatus,
   Plan,
@@ -219,6 +221,10 @@ export function Admin() {
   const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null)
   const [userForm, setUserForm] = useState<UserForm | null>(null)
   const [userError, setUserError] = useState('')
+  const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null)
+  const [passwordValue, setPasswordValue] = useState('')
+  const [passwordConfirm, setPasswordConfirm] = useState('')
+  const [passwordError, setPasswordError] = useState('')
 
   const productsQuery = useQuery({
     queryKey: ['catalog', 'products'],
@@ -409,6 +415,34 @@ export function Admin() {
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  const setUserPassword = useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string }) =>
+      api.users.setPassword(id, password),
+    onSuccess: () => {
+      toast.success('Senha alterada. Informe a nova senha ao usuário.')
+      setPasswordUser(null)
+      setPasswordValue('')
+      setPasswordConfirm('')
+      setPasswordError('')
+    },
+    onError: (error: Error) => setPasswordError(error.message),
+  })
+
+  function onSubmitPassword(event: FormEvent) {
+    event.preventDefault()
+    if (!passwordUser) return
+    if (passwordValue.length < 8) {
+      setPasswordError('A nova senha deve ter pelo menos 8 caracteres.')
+      return
+    }
+    if (passwordValue !== passwordConfirm) {
+      setPasswordError('As senhas não conferem.')
+      return
+    }
+    setPasswordError('')
+    setUserPassword.mutate({ id: passwordUser.id, password: passwordValue })
+  }
 
   function onSubmitUser(event: FormEvent) {
     event.preventDefault()
@@ -743,6 +777,7 @@ export function Admin() {
                     onChange={(event) => setPlan.mutate({ id: user.id, plan: event.target.value })}
                     className="h-9 w-32"
                     aria-label={`Plano de ${user.name}`}
+                    title="Alterar plano do usuário"
                   >
                     {planOptions.map((plan) => (
                       <option key={plan.code} value={plan.code}>
@@ -750,6 +785,20 @@ export function Admin() {
                       </option>
                     ))}
                   </Select>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setPasswordUser(user)
+                      setPasswordValue('')
+                      setPasswordConfirm('')
+                      setPasswordError('')
+                    }}
+                    aria-label={`Alterar senha de ${user.name}`}
+                    title="Alterar senha (suporte)"
+                  >
+                    <KeyRound size={15} />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1087,6 +1136,67 @@ export function Admin() {
             ) : null}
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(passwordUser)}
+        onClose={() => {
+          setPasswordUser(null)
+          setPasswordValue('')
+          setPasswordConfirm('')
+          setPasswordError('')
+        }}
+        title="Alterar senha do usuário"
+        description={
+          passwordUser
+            ? `${passwordUser.name} · ${passwordUser.email}`
+            : 'Defina uma nova senha para o usuário.'
+        }
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPasswordUser(null)
+                setPasswordValue('')
+                setPasswordConfirm('')
+                setPasswordError('')
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="password-form" disabled={setUserPassword.isPending}>
+              {setUserPassword.isPending ? 'Salvando…' : 'Alterar senha'}
+            </Button>
+          </>
+        }
+      >
+        <form id="password-form" onSubmit={onSubmitPassword} className="space-y-4">
+          <Field label="Nova senha" htmlFor="admin-new-password" hint="Mínimo de 8 caracteres.">
+            <Input
+              id="admin-new-password"
+              type="password"
+              value={passwordValue}
+              onChange={(event) => setPasswordValue(event.target.value)}
+              placeholder="Nova senha"
+            />
+          </Field>
+          <Field label="Confirmar nova senha" htmlFor="admin-confirm-password">
+            <Input
+              id="admin-confirm-password"
+              type="password"
+              value={passwordConfirm}
+              onChange={(event) => setPasswordConfirm(event.target.value)}
+              placeholder="Repita a nova senha"
+            />
+          </Field>
+          <p className="rounded-lg bg-canvas px-3 py-2 text-xs text-ink-500">
+            O usuário não é notificado automaticamente. Informe a nova senha por um canal seguro.
+          </p>
+          {passwordError ? (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{passwordError}</p>
+          ) : null}
+        </form>
       </Modal>
 
       <Modal

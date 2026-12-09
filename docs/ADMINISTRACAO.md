@@ -52,6 +52,8 @@ ativo e botões de energia/excluir/editar.
   (planos cadastrados) e status.
 - Editar: nome, e-mail, senha opcional, tipo, plano e status.
 - Seletor rápido de plano na linha.
+- Ícone de chave: abre **“Alterar senha do usuário”** para suporte/emergência, com confirmação e
+  aviso para informar a nova senha por canal seguro.
 - Botão ativar/desativar; o próprio admin não pode se desativar nem remover o próprio tipo admin.
 - Admin não paga plano e tem todos os recursos liberados (backend faz o bypass).
 - Conta desativada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber 403.
@@ -85,7 +87,7 @@ venceu, `access.plan` vira `free` e os extras ficam bloqueados; a plataforma con
 
 - `api.plan.resources()`, `api.plan.access()`, `api.plan.expire()`
 - `api.catalog.createPlan/updatePlan/removePlan`
-- `api.users.create/update/setStatus`
+- `api.users.create/update/setStatus/setPassword`
 - `api.exports.capabilities/all`
 - `api.webhooks.events()`
 
@@ -101,6 +103,8 @@ venceu, `access.plan` vira `free` e os extras ficam bloqueados; a plataforma con
 - Admin desliga um recurso: menu com cadeado, rota com `PlanUpgradeGate`, API 403.
 - Admin cria/edita plano, altera recursos, ativa/desativa e exclui/arquiva.
 - Admin cria usuário, escolhe o tipo, edita, desativa (login e token bloqueados), reativa e troca plano.
+- Admin redefine a senha pela chave: senha antiga deixa de funcionar, a nova entra; o plano pode ser
+  trocado no seletor da linha.
 - Usuário `type=admin` não paga e acessa todos os recursos, mesmo em plano Free.
 - Assinatura vencida: badge “Pagamento pendente”, extras bloqueados, Free continua acessível.
 - PDF/CSV gerados no Basic/Pro/Admin; Excel/PDF antigos também respeitam o plano.

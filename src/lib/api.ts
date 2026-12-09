@@ -172,6 +172,11 @@ export const api = {
     ) => request<AdminUser>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
     setStatus: (id: string, status: 'active' | 'disabled') =>
       request<AdminUser>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    setPassword: (id: string, newPassword: string) =>
+      request<{ message: string }>(`/users/${id}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ newPassword }),
+      }),
     setPlan: (id: string, plan: string) =>
       request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),
   },
