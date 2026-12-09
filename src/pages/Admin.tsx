@@ -53,6 +53,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PasswordInput,
   Select,
   StatCard,
   Switch,
@@ -1173,18 +1174,16 @@ export function Admin() {
       >
         <form id="password-form" onSubmit={onSubmitPassword} className="space-y-4">
           <Field label="Nova senha" htmlFor="admin-new-password" hint="Mínimo de 8 caracteres.">
-            <Input
+            <PasswordInput
               id="admin-new-password"
-              type="password"
               value={passwordValue}
               onChange={(event) => setPasswordValue(event.target.value)}
               placeholder="Nova senha"
             />
           </Field>
           <Field label="Confirmar nova senha" htmlFor="admin-confirm-password">
-            <Input
+            <PasswordInput
               id="admin-confirm-password"
-              type="password"
               value={passwordConfirm}
               onChange={(event) => setPasswordConfirm(event.target.value)}
               placeholder="Repita a nova senha"
@@ -1252,9 +1251,8 @@ export function Admin() {
               htmlFor="user-password"
               hint={userForm.id ? 'Deixe vazio para manter a senha atual.' : 'Mínimo de 8 caracteres.'}
             >
-              <Input
+              <PasswordInput
                 id="user-password"
-                type="password"
                 value={userForm.password}
                 onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
                 placeholder={userForm.id ? '••••••••' : 'Senha inicial'}

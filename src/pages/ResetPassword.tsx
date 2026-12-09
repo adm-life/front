@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { AuthLayout } from '@/components/AuthLayout'
-import { Button, Field, Input } from '@/components/ui'
+import { Button, Field, PasswordInput } from '@/components/ui'
 
 export function ResetPassword() {
   const [params] = useSearchParams()
@@ -51,9 +51,8 @@ export function ResetPassword() {
 
       <form className="mt-7 space-y-4" onSubmit={onSubmit}>
         <Field label="Nova senha" htmlFor="password" hint="Mínimo de 8 caracteres.">
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -62,9 +61,8 @@ export function ResetPassword() {
           />
         </Field>
         <Field label="Confirmar senha" htmlFor="confirm">
-          <Input
+          <PasswordInput
             id="confirm"
-            type="password"
             autoComplete="new-password"
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}

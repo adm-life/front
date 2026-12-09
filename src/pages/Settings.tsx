@@ -31,6 +31,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PasswordInput,
   Segmented,
   Select,
 } from '@/components/ui'
@@ -293,9 +294,8 @@ export function Settings() {
             }}
           >
             <Field label="Nova senha" htmlFor="new-password" hint="Mínimo de 8 caracteres.">
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
@@ -304,9 +304,8 @@ export function Settings() {
               />
             </Field>
             <Field label="Confirmar nova senha" htmlFor="confirm-password">
-              <Input
+              <PasswordInput
                 id="confirm-password"
-                type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}

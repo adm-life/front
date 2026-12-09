@@ -57,6 +57,11 @@ ativo e botões de energia/excluir/editar.
 - Botão ativar/desativar; o próprio admin não pode se desativar nem remover o próprio tipo admin.
 - Admin não paga plano e tem todos os recursos liberados (backend faz o bypass).
 - Conta desativada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber 403.
+- O cadastro público (`/cadastro`) cria sempre **usuário comum no Free**; a aba Administração só
+  aparece quando o `type` retornado pela API é `admin`. A promoção vem de `ADMIN_EMAILS`
+  (`pedroorf@gmail.com` por padrão) ou do painel de um admin.
+- Todos os campos de senha (login, cadastro, redefinição, configurações e gestão) usam
+  `PasswordInput`, com botão de olho para mostrar/ocultar.
 
 ## 3. Gate de recursos
 

@@ -1,5 +1,5 @@
-import { useEffect, type ComponentProps, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { cn, initials } from '@/lib/utils'
 
 const buttonStyles = {
@@ -45,6 +45,32 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
       )}
       {...props}
     />
+  )
+}
+
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <div className="relative">
+      <input
+        type={visible ? 'text' : 'password'}
+        className={cn(
+          'h-10 w-full rounded-lg border border-ink-300 bg-surface px-3 pr-11 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-canvas',
+          className,
+        )}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((current) => !current)}
+        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-300/25 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+        aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
+        title={visible ? 'Ocultar senha' : 'Mostrar senha'}
+      >
+        {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
   )
 }
 

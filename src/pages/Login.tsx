@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
 import { AuthLayout } from '@/components/AuthLayout'
-import { Button, Field, Input } from '@/components/ui'
+import { Button, Field, Input, PasswordInput } from '@/components/ui'
 
 export function Login() {
   const navigate = useNavigate()
@@ -48,9 +48,8 @@ export function Login() {
           />
         </Field>
         <Field label="Senha" htmlFor="password">
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}

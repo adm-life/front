@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
 import { AuthLayout } from '@/components/AuthLayout'
-import { Button, Field, Input } from '@/components/ui'
+import { Button, Field, Input, PasswordInput } from '@/components/ui'
 
 export function Register() {
   const navigate = useNavigate()
@@ -69,9 +69,8 @@ export function Register() {
           />
         </Field>
         <Field label="Senha" htmlFor="password" hint="Mínimo de 8 caracteres.">
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -80,9 +79,8 @@ export function Register() {
           />
         </Field>
         <Field label="Confirmar senha" htmlFor="confirm">
-          <Input
+          <PasswordInput
             id="confirm"
-            type="password"
             autoComplete="new-password"
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
