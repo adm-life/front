@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ExternalLink, RefreshCw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
 import { AuthLayout } from '@/components/AuthLayout'
 import { Button, Field, Input } from '@/components/ui'
@@ -29,7 +29,7 @@ export function ValidateEmail() {
 
     if (!token) {
       setState('error')
-      setMessage('O link de confirmação está incompleto. Peça um novo e-mail para ativar sua conta.')
+      setMessage('O link de confirmação está incompleto. Peça um novo link para ativar sua conta.')
       return
     }
 
@@ -43,10 +43,12 @@ export function ValidateEmail() {
       })
       .catch((cause: unknown) => {
         setState('error')
+        // Erros com código (conta bloqueada, por exemplo) trazem um texto próprio;
+        // os demais casos são link vencido ou já usado.
         setMessage(
-          cause instanceof Error && cause.message
+          cause instanceof ApiError && cause.code
             ? cause.message
-            : 'Não foi possível confirmar seu e-mail. Peça um novo link.',
+            : 'Este link expirou ou já foi usado. Peça um novo link abaixo.',
         )
       })
   }, [token, setSession, navigate])
@@ -106,7 +108,7 @@ export function ValidateEmail() {
           <div className="mt-5 rounded-card border border-ink-300/70 bg-canvas/60 p-4">
             <p className="text-sm font-medium text-ink-800">Receber um novo link</p>
             <p className="mt-1 text-xs text-ink-500">
-              Informe o e-mail do cadastro. O novo código também vale por 30 minutos.
+              Informe o e-mail do cadastro. O novo link também vale por 30 minutos.
             </p>
             <div className="mt-3 space-y-3">
               <Field label="E-mail" htmlFor="validate-email">

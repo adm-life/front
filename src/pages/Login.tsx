@@ -32,7 +32,8 @@ export function Login() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'EMAIL_NOT_VERIFIED') {
         setNeedsVerification(true)
-        setError(cause.message)
+        // O login não envia e-mail sozinho: o texto convida a pedir um novo link abaixo.
+        setError('Confirme seu e-mail para entrar. Você pode pedir um novo link abaixo.')
       } else {
         setError(cause instanceof Error && cause.message ? cause.message : 'Falha no login. Tente novamente.')
       }
