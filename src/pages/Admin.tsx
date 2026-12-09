@@ -176,7 +176,7 @@ interface UserForm {
   password: string
   type: 'user' | 'admin'
   plan: string
-  status: 'active' | 'disabled'
+  status: 'active' | 'inactive' | 'blocked'
 }
 
 const EMPTY_USER_FORM: UserForm = {
@@ -196,7 +196,7 @@ function toUserForm(user: {
   type?: 'user' | 'admin'
   role?: 'user' | 'admin'
   plan: string
-  status: 'active' | 'disabled'
+  status: 'active' | 'inactive' | 'blocked'
 }): UserForm {
   return {
     id: user.id,
@@ -205,7 +205,7 @@ function toUserForm(user: {
     password: '',
     type: (user.type ?? user.role) === 'admin' ? 'admin' : 'user',
     plan: normalizePlan(user.plan),
-    status: user.status === 'disabled' ? 'disabled' : 'active',
+    status: user.status === 'blocked' ? 'blocked' : user.status === 'inactive' ? 'inactive' : 'active',
   }
 }
 
@@ -408,10 +408,10 @@ export function Admin() {
   })
 
   const setUserStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'active' | 'disabled' }) =>
+    mutationFn: ({ id, status }: { id: string; status: 'active' | 'blocked' }) =>
       api.users.setStatus(id, status),
     onSuccess: (user) => {
-      toast.success(user.status === 'disabled' ? 'Usuário desativado.' : 'Usuário ativado.')
+      toast.success(user.status === 'blocked' ? 'Usuário bloqueado.' : 'Usuário ativado.')
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
     },
     onError: (error: Error) => toast.error(error.message),
@@ -617,17 +617,23 @@ export function Admin() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Usuários" value={countText(users.length)} icon={<Users size={16} />} />
         <StatCard
           label="Ativos"
-          value={countText(users.filter((user) => user.status !== 'disabled').length)}
+          value={countText(users.filter((user) => user.status === 'active').length)}
           icon={<UserCheck size={16} />}
           tone="success"
         />
         <StatCard
-          label="Desativados"
-          value={countText(users.filter((user) => user.status === 'disabled').length)}
+          label="Pendentes"
+          value={countText(users.filter((user) => user.status === 'inactive').length)}
+          icon={<UserX size={16} />}
+          tone="warning"
+        />
+        <StatCard
+          label="Bloqueados"
+          value={countText(users.filter((user) => user.status === 'blocked').length)}
           icon={<UserX size={16} />}
           tone="danger"
         />
@@ -765,9 +771,14 @@ export function Admin() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
                       {(user.type ?? user.role) === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
-                      <Badge tone={user.status === 'disabled' ? 'danger' : 'success'}>
-                        {user.status === 'disabled' ? 'Desativado' : 'Ativo'}
+                      <Badge
+                        tone={
+                          user.status === 'blocked' ? 'danger' : user.status === 'inactive' ? 'warning' : 'success'
+                        }
+                      >
+                        {user.status === 'blocked' ? 'Bloqueado' : user.status === 'inactive' ? 'Inativo' : 'Ativo'}
                       </Badge>
+                      {user.emailVerified === false ? <Badge tone="warning">E-mail pendente</Badge> : null}
                     </div>
                     <p className="truncate text-xs text-ink-500">
                       {user.email} · desde {formatDate(user.createdAt)}
@@ -806,22 +817,22 @@ export function Admin() {
                     onClick={() =>
                       setUserStatus.mutate({
                         id: user.id,
-                        status: user.status === 'disabled' ? 'active' : 'disabled',
+                        status: user.status === 'blocked' ? 'active' : 'blocked',
                       })
                     }
                     disabled={user.id === me?.id || setUserStatus.isPending}
                     aria-label={
-                      user.status === 'disabled' ? `Ativar ${user.name}` : `Desativar ${user.name}`
+                      user.status === 'blocked' ? `Ativar ${user.name}` : `Bloquear ${user.name}`
                     }
                     title={
                       user.id === me?.id
                         ? 'Você não pode desativar a própria conta'
-                        : user.status === 'disabled'
+                        : user.status === 'blocked'
                           ? 'Ativar usuário'
-                          : 'Desativar usuário'
+                          : 'Bloquear usuário'
                     }
                   >
-                    {user.status === 'disabled' ? (
+                    {user.status === 'blocked' ? (
                       <UserCheck size={15} className="text-emerald-600" />
                     ) : (
                       <UserX size={15} className="text-amber-600" />
@@ -1305,12 +1316,18 @@ export function Admin() {
                   onChange={(event) =>
                     setUserForm({
                       ...userForm,
-                      status: event.target.value === 'disabled' ? 'disabled' : 'active',
+                      status:
+                        event.target.value === 'blocked'
+                          ? 'blocked'
+                          : event.target.value === 'inactive'
+                            ? 'inactive'
+                            : 'active',
                     })
                   }
                 >
                   <option value="active">Ativo</option>
-                  <option value="disabled">Desativado</option>
+                  <option value="inactive">Inativo</option>
+                  <option value="blocked">Bloqueado</option>
                 </Select>
               </Field>
             </div>

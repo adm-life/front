@@ -8,6 +8,7 @@ está em `API/docs/ADMINISTRACAO.md`.
 
 | Rota | Acesso | Conteúdo |
 | --- | --- | --- |
+| `/validate` | público | Confirma o e-mail pelo token do link e já cria a sessão |
 | `/gestao` | `admin` | Administração com abas |
 | `/exportar` | autenticado | Exportação completa; botões desabilitados no Free |
 | `/lancamentos` | recurso `transactions` | Lançamentos |
@@ -31,7 +32,7 @@ Arquivo: `src/pages/Admin.tsx`.
 - Navegação por abas (role `tab`):
   - **Serviços**: CRUD do catálogo.
   - **Pedidos**: confirmação de pagamento/status.
-  - **Usuários**: cadastro, edição, ativação/desativação e troca de plano.
+  - **Usuários**: cadastro, edição, ativação/inativação/bloqueio e troca de plano.
   - **Planos**: CRUD, ativar/desativar, excluir/arquivar, benefícios e recursos.
   - **Webhooks**: últimos eventos, exibidos na aba Planos.
 
@@ -57,9 +58,13 @@ ativo e botões de energia/excluir/editar.
 - Botão ativar/desativar; o próprio admin não pode se desativar nem remover o próprio tipo admin.
 - Admin não paga plano e tem todos os recursos liberados (backend faz o bypass).
 - Conta desativada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber 403.
-- O cadastro público (`/cadastro`) cria sempre **usuário comum no Free**; a aba Administração só
-  aparece quando o `type` retornado pela API é `admin`. A promoção vem de `ADMIN_EMAILS`
-  (`pedroorf@gmail.com` por padrão) ou do painel de um admin.
+- O cadastro público (`/cadastro`) cria sempre **usuário comum no Free**, com status `inactive`,
+  e só libera o acesso após a confirmação em `/validate`. A tela de cadastro mostra “Confirme seu
+  e-mail” com reenvio; a de login mostra o aviso e o botão de reenvio quando a API responde
+  `EMAIL_NOT_VERIFIED`. A aba Administração só aparece quando o `type` retornado é `admin`; a
+  promoção vem de `ADMIN_EMAILS` (`pedroorf@gmail.com` por padrão) ou do painel de um admin.
+- Status no registro do usuário: `active`, `inactive` (aguardando confirmação) e `blocked`
+  (bloqueado pelo admin). A lista de usuários mostra o status e o selo “E-mail pendente”.
 - Todos os campos de senha (login, cadastro, redefinição, configurações e gestão) usam
   `PasswordInput`, com botão de olho para mostrar/ocultar.
 
@@ -107,7 +112,8 @@ venceu, `access.plan` vira `free` e os extras ficam bloqueados; a plataforma con
 - Free: `/exportar` desabilitado, `/export/all` 403, recursos padrão liberados.
 - Admin desliga um recurso: menu com cadeado, rota com `PlanUpgradeGate`, API 403.
 - Admin cria/edita plano, altera recursos, ativa/desativa e exclui/arquiva.
-- Admin cria usuário, escolhe o tipo, edita, desativa (login e token bloqueados), reativa e troca plano.
+- Admin cria usuário (já confirmado e ativo), escolhe o tipo, edita, bloqueia (login e token
+  bloqueados), reativa e troca plano.
 - Admin redefine a senha pela chave: senha antiga deixa de funcionar, a nova entra; o plano pode ser
   trocado no seletor da linha.
 - Usuário `type=admin` não paga e acessa todos os recursos, mesmo em plano Free.

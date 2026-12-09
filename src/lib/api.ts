@@ -18,6 +18,7 @@ import type {
   Product,
   ProductType,
   Project,
+  RegisterResult,
   Task,
   TaskStatus,
   Transaction,
@@ -33,11 +34,15 @@ const API_PREFIX = `${BASE_URL}/api/v1`
 
 export class ApiError extends Error {
   status: number
+  code?: string
+  details: Record<string, unknown>
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, payload?: Envelope<unknown>) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = typeof payload?.code === 'string' ? payload.code : undefined
+    this.details = payload && typeof payload === 'object' ? { ...payload } : {}
   }
 }
 
@@ -56,6 +61,9 @@ interface Envelope<T> {
   success: boolean
   data?: T
   message?: string
+  code?: string
+  email?: string
+  [key: string]: unknown
 }
 
 // Nunca expor mensagens técnicas do navegador/servidor para o usuário final.
@@ -96,7 +104,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const payload = (await response.json().catch(() => null)) as Envelope<T> | null
 
   if (!response.ok || !payload?.success) {
-    throw new ApiError(friendlyMessage(path, response.status, payload?.message), response.status)
+    throw new ApiError(friendlyMessage(path, response.status, payload?.message), response.status, payload ?? undefined)
   }
 
   return payload.data as T
@@ -125,9 +133,16 @@ export interface TransactionFilters {
 export const api = {
   auth: {
     register: (input: { name: string; email: string; password: string }) =>
-      request<AuthSession>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+      request<RegisterResult>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
     login: (input: { email: string; password: string }) =>
       request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
+    verifyEmail: (token: string) =>
+      request<AuthSession>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+    resendVerification: (email: string) =>
+      request<{ message: string; verificationUrl: string | null }>('/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
     forgotPassword: (email: string) =>
       request<{ message: string; resetUrl: string | null }>('/auth/forgot-password', {
         method: 'POST',
@@ -157,7 +172,7 @@ export const api = {
       password: string
       type: 'user' | 'admin'
       plan: string
-      status: 'active' | 'disabled'
+      status: 'active' | 'inactive' | 'blocked'
     }) => request<AdminUser>('/users', { method: 'POST', body: JSON.stringify(input) }),
     update: (
       id: string,
@@ -167,10 +182,10 @@ export const api = {
         password?: string
         type?: 'user' | 'admin'
         plan?: string
-        status?: 'active' | 'disabled'
+        status?: 'active' | 'inactive' | 'blocked'
       },
     ) => request<AdminUser>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
-    setStatus: (id: string, status: 'active' | 'disabled') =>
+    setStatus: (id: string, status: 'active' | 'inactive' | 'blocked') =>
       request<AdminUser>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     setPassword: (id: string, newPassword: string) =>
       request<{ message: string }>(`/users/${id}/password`, {

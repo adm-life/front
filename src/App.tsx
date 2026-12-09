@@ -11,6 +11,7 @@ import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
 import { ForgotPassword } from '@/pages/ForgotPassword'
 import { ResetPassword } from '@/pages/ResetPassword'
+import { ValidateEmail } from '@/pages/ValidateEmail'
 
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((module) => ({ default: module.Dashboard })))
 const Transactions = lazy(() => import('@/pages/Transactions').then((module) => ({ default: module.Transactions })))
@@ -91,6 +92,7 @@ export default function App() {
             <Route path="/cadastro" element={<Register />} />
             <Route path="/esqueci-senha" element={<ForgotPassword />} />
             <Route path="/redefinir-senha" element={<ResetPassword />} />
+            <Route path="/validate" element={<ValidateEmail />} />
 
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>

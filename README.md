@@ -50,7 +50,8 @@ npm run preview
 
 | Rota | Tela |
 | --- | --- |
-| `/login`, `/cadastro` | Entrar / criar conta |
+| `/login`, `/cadastro` | Entrar / criar conta (cadastro exige confirmação de e-mail) |
+| `/validate` | Ativa a conta pelo link de confirmação (válido por 30 min) |
 | `/esqueci-senha`, `/redefinir-senha` | Recuperação de senha |
 | `/` | Painel: saldo do mês, donut por categoria, evolução 6 meses, 50-30-20, alertas |
 | `/lancamentos` | CRUD, filtros, status, importação CSV, exportação |
@@ -109,9 +110,11 @@ docs/            ADMINISTRACAO.md (ambiente admin, planos e recursos)
   é editável em `/gestao` → Usuários (o próprio admin não pode se rebaixar).
 - Assinatura paga vencida: o usuário volta aos recursos do Free (badge “Pagamento pendente”), sem
   perder o acesso à plataforma. A aba Planos tem **Verificar assinaturas** para rodar a rotina.
+- Cadastro: cria a conta como `inactive` e envia um link para `/validate` (30 min). O login só
+  libera depois da confirmação; na tela de login há “Reenviar link de confirmação”.
 - Administração: `/gestao` permite criar/editar/excluir/ativar/desativar planos, cadastrar/editar
-  usuários, definir tipo, redefinir senha (suporte), ativar/desativar contas, trocar planos e
-  acompanhar webhooks. Conta desativada não loga e o token antigo perde acesso.
+  usuários, definir tipo, redefinir senha (suporte), ativar/inativar/bloquear contas, trocar planos
+  e acompanhar webhooks. Conta bloqueada não loga e o token antigo perde acesso.
 - Exportação: Free não exporta; Basic e Pro exportam tudo. Os botões de `/exportar` ficam
   desabilitados para o Free e as funções de geração (`lib/exportAll`) verificam o plano antes de
   criar o arquivo. A API também recusa `/export/all` sem o direito, então a proteção não depende

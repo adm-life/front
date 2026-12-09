@@ -10,11 +10,21 @@ export interface User {
   /** Espelho legado de sessões antigas. */
   role?: UserType
   plan: string
+  emailVerified?: boolean
+  status?: 'active' | 'inactive' | 'blocked'
 }
 
 export interface AuthSession {
   token: string
   user: User
+}
+
+export interface RegisterResult {
+  user: User
+  message: string
+  verificationSent: boolean
+  /** Só em desenvolvimento, quando não há provedor de e-mail configurado. */
+  verificationUrl: string | null
 }
 
 export type TransactionType = 'income' | 'expense'
@@ -241,7 +251,8 @@ export interface AdminUser {
   email: string
   type: UserType
   role?: UserType
-  status: 'active' | 'disabled'
+  status: 'active' | 'inactive' | 'blocked'
+  emailVerified?: boolean
   plan: string
   createdAt: string
 }

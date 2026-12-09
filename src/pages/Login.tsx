@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
 import { AuthLayout } from '@/components/AuthLayout'
 import { Button, Field, Input, PasswordInput } from '@/components/ui'
@@ -14,20 +14,48 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [needsVerification, setNeedsVerification] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resendInfo, setResendInfo] = useState('')
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setLoading(true)
     setError('')
+    setResendInfo('')
+    setNeedsVerification(false)
     try {
       const session = await api.auth.login({ email, password })
       setSession(session)
       toast.success(`Bem-vindo, ${session.user.name.split(' ')[0]}!`)
       navigate('/', { replace: true })
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : 'Falha no login. Tente novamente.')
+      if (cause instanceof ApiError && cause.code === 'EMAIL_NOT_VERIFIED') {
+        setNeedsVerification(true)
+        setError(cause.message)
+      } else {
+        setError(cause instanceof Error && cause.message ? cause.message : 'Falha no login. Tente novamente.')
+      }
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function onResend() {
+    if (!email) {
+      setResendInfo('Informe o e-mail da conta para reenviar a confirmação.')
+      return
+    }
+    setResending(true)
+    setResendInfo('')
+    try {
+      const resent = await api.auth.resendVerification(email)
+      setResendInfo(resent.message)
+      toast.success('Se houver uma conta pendente, um novo link foi enviado.')
+    } catch (cause) {
+      setResendInfo(cause instanceof Error ? cause.message : 'Não foi possível reenviar agora.')
+    } finally {
+      setResending(false)
     }
   }
 
@@ -63,7 +91,25 @@ export function Login() {
           </Link>
         </div>
 
-        {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+        {needsVerification ? (
+          <div className="space-y-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+            <p>{error}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onResend}
+              disabled={resending}
+              className="w-full"
+            >
+              {resending ? 'Reenviando…' : 'Reenviar link de confirmação'}
+              {!resending ? <RefreshCw size={14} /> : null}
+            </Button>
+            {resendInfo ? <p className="text-xs text-amber-700">{resendInfo}</p> : null}
+          </div>
+        ) : error ? (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        ) : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Entrando…' : 'Entrar'}
