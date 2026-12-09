@@ -51,7 +51,7 @@ export function Library() {
         title="Biblioteca"
         description="Livros gratuitos e de domínio público para cuidar do dinheiro e da vida."
         actions={
-          user?.role === 'admin' ? (
+          (user?.type ?? user?.role) === 'admin' ? (
             <Link to="/curadoria">
               <Button variant="secondary">
                 <ShieldCheck size={15} /> Curadoria

@@ -9,6 +9,7 @@ import {
   Plus,
   Power,
   PowerOff,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -170,6 +171,7 @@ interface UserForm {
   name: string
   email: string
   password: string
+  type: 'user' | 'admin'
   plan: string
   status: 'active' | 'disabled'
 }
@@ -179,6 +181,7 @@ const EMPTY_USER_FORM: UserForm = {
   name: '',
   email: '',
   password: '',
+  type: 'user',
   plan: 'free',
   status: 'active',
 }
@@ -187,6 +190,8 @@ function toUserForm(user: {
   id: string
   name: string
   email: string
+  type?: 'user' | 'admin'
+  role?: 'user' | 'admin'
   plan: string
   status: 'active' | 'disabled'
 }): UserForm {
@@ -195,6 +200,7 @@ function toUserForm(user: {
     name: user.name,
     email: user.email,
     password: '',
+    type: (user.type ?? user.role) === 'admin' ? 'admin' : 'user',
     plan: normalizePlan(user.plan),
     status: user.status === 'disabled' ? 'disabled' : 'active',
   }
@@ -371,6 +377,7 @@ export function Admin() {
           name: data.name.trim(),
           email: data.email.trim().toLowerCase(),
           ...(data.password ? { password: data.password } : {}),
+          type: data.type,
           plan: data.plan,
           status: data.status,
         })
@@ -379,6 +386,7 @@ export function Admin() {
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
         password: data.password,
+        type: data.type,
         plan: data.plan,
         status: data.status,
       })
@@ -473,6 +481,18 @@ export function Admin() {
       )
       setDeletingPlan(null)
       void queryClient.invalidateQueries({ queryKey: ['catalog', 'plans'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const expireSubscriptions = useMutation({
+    mutationFn: api.plan.expire,
+    onSuccess: (result) => {
+      toast.success(
+        `Verificação concluída: ${result.downgraded} conta(s) voltaram ao Free · ${result.skippedAdmin} admin(s) preservado(s).`,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
       void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
     },
     onError: (error: Error) => toast.error(error.message),
@@ -709,7 +729,7 @@ export function Admin() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
-                      {user.role === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
+                      {(user.type ?? user.role) === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
                       <Badge tone={user.status === 'disabled' ? 'danger' : 'success'}>
                         {user.status === 'disabled' ? 'Desativado' : 'Ativo'}
                       </Badge>
@@ -777,13 +797,24 @@ export function Admin() {
               <div>
                 <p className="text-sm font-semibold">Planos</p>
                 <p className="text-xs text-ink-500">
-                  O Free nunca exporta; Basic e Pro exportam todos os dados. O Admin controla o catálogo
-                  e os direitos de cada plano.
+                  Cada plano libera recursos. Free fica na plataforma; Basic/Pro pagos liberam os extras.
+                  Admin não paga e tem tudo liberado.
                 </p>
               </div>
-              <Button size="sm" onClick={() => setPlanForm({ ...EMPTY_PLAN_FORM })}>
-                <Plus size={15} /> Novo plano
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => expireSubscriptions.mutate()}
+                  disabled={expireSubscriptions.isPending}
+                  title="Rebaixa para o Free quem está com assinatura vencida"
+                >
+                  <RefreshCw size={15} /> Verificar assinaturas
+                </Button>
+                <Button size="sm" onClick={() => setPlanForm({ ...EMPTY_PLAN_FORM })}>
+                  <Plus size={15} /> Novo plano
+                </Button>
+              </div>
             </div>
 
             {plans.length === 0 ? (
@@ -1118,6 +1149,31 @@ export function Admin() {
                 onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
                 placeholder={userForm.id ? '••••••••' : 'Senha inicial'}
               />
+            </Field>
+
+            <Field
+              label="Tipo"
+              htmlFor="user-type"
+              hint={
+                userForm.id === me?.id
+                  ? 'Você não pode remover o próprio acesso de administrador.'
+                  : 'Administrador não paga plano e tem todos os recursos liberados.'
+              }
+            >
+              <Select
+                id="user-type"
+                value={userForm.type}
+                disabled={userForm.id === me?.id}
+                onChange={(event) =>
+                  setUserForm({
+                    ...userForm,
+                    type: event.target.value === 'admin' ? 'admin' : 'user',
+                  })
+                }
+              >
+                <option value="user">Usuário comum</option>
+                <option value="admin">Administrador</option>
+              </Select>
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">

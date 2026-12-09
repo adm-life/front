@@ -72,7 +72,7 @@ function RequireAuth() {
 
 function RequireAdmin() {
   const user = useAuth((state) => state.user)
-  if (user?.role !== 'admin') return <Navigate to="/" replace />
+  if ((user?.type ?? user?.role) !== 'admin') return <Navigate to="/" replace />
   return <Outlet />
 }
 

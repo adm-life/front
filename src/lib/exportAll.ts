@@ -289,7 +289,7 @@ export function buildExportCsv(bundle: ExportBundle): string {
     csvDate(bundle.user.createdAt),
     bundle.user.name,
     '',
-    bundle.user.role,
+    bundle.user.type ?? bundle.user.role,
     bundle.user.plan,
     '',
     '',

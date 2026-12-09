@@ -96,7 +96,7 @@ export function AppShell() {
   const location = useLocation()
 
   const adminGroup: NavGroup | null =
-    user?.role === 'admin'
+    (user?.type ?? user?.role) === 'admin'
       ? {
           label: 'Administração',
           items: [
@@ -230,6 +230,11 @@ export function AppShell() {
             <Badge tone="brand" className="hidden sm:inline-flex">
               {planLabel(user?.plan)}
             </Badge>
+            {planAccess?.expired ? (
+              <Badge tone="warning" className="hidden sm:inline-flex">
+                Pagamento pendente
+              </Badge>
+            ) : null}
 
             <button
               type="button"

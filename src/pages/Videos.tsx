@@ -64,7 +64,7 @@ export function Videos() {
         title="Vídeos"
         description="Trilhas curtas para aprender e manter hábitos saudáveis ao longo da jornada."
         actions={
-          user?.role === 'admin' ? (
+          (user?.type ?? user?.role) === 'admin' ? (
             <Link to="/curadoria">
               <Button variant="secondary">
                 <ShieldCheck size={15} /> Curadoria

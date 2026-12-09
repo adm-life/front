@@ -1,10 +1,14 @@
-export type Role = 'user' | 'admin'
+export type UserType = 'user' | 'admin'
+/** @deprecated use UserType */
+export type Role = UserType
 
 export interface User {
   id: string
   name: string
   email: string
-  role: Role
+  type: UserType
+  /** Espelho legado de sessões antigas. */
+  role?: UserType
   plan: string
 }
 
@@ -179,8 +183,11 @@ export interface Plan {
 
 export interface PlanAccess {
   plan: string
+  billingPlan: string
   planName: string | null
   isPaid: boolean
+  isAdmin: boolean
+  expired: boolean
   resources: PlanResources
   canExport: boolean
   labels: PlanResourceLabels
@@ -232,7 +239,8 @@ export interface AdminUser {
   id: string
   name: string
   email: string
-  role: Role
+  type: UserType
+  role?: UserType
   status: 'active' | 'disabled'
   plan: string
   createdAt: string
@@ -253,7 +261,8 @@ export interface ExportBundle {
     id: string
     name: string
     email: string
-    role: Role
+    type: UserType
+    role?: UserType
     plan: string
     createdAt: string
   }
@@ -268,7 +277,11 @@ export interface ExportBundle {
 
 export interface ExportCapabilities {
   plan: string
+  billingPlan: string
   planName: string | null
+  isPaid: boolean
+  isAdmin: boolean
+  expired: boolean
   canExport: boolean
   resources: PlanResources
   formats: string[]

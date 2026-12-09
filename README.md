@@ -105,9 +105,13 @@ docs/            ADMINISTRACAO.md (ambiente admin, planos e recursos)
   `simulators`, `projections`, `library`, `videos`, `store`, `exportData`). O admin liga/desliga
   em `/gestao` → Planos. O menu mostra cadeado nos recursos bloqueados e a rota exibe a tela de
   upgrade; a API também responde 403.
+- Usuário tem `type` (`admin`/`user`). **Admin não paga plano** e acessa todos os recursos; o tipo
+  é editável em `/gestao` → Usuários (o próprio admin não pode se rebaixar).
+- Assinatura paga vencida: o usuário volta aos recursos do Free (badge “Pagamento pendente”), sem
+  perder o acesso à plataforma. A aba Planos tem **Verificar assinaturas** para rodar a rotina.
 - Administração: `/gestao` permite criar/editar/excluir/ativar/desativar planos, cadastrar/editar
-  usuários, ativar/desativar contas, trocar planos e acompanhar webhooks. Conta desativada não loga
-  e o token antigo perde acesso.
+  usuários, definir tipo, ativar/desativar contas, trocar planos e acompanhar webhooks. Conta
+  desativada não loga e o token antigo perde acesso.
 - Exportação: Free não exporta; Basic e Pro exportam tudo. Os botões de `/exportar` ficam
   desabilitados para o Free e as funções de geração (`lib/exportAll`) verificam o plano antes de
   criar o arquivo. A API também recusa `/export/all` sem o direito, então a proteção não depende

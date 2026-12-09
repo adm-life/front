@@ -155,6 +155,7 @@ export const api = {
       name: string
       email: string
       password: string
+      type: 'user' | 'admin'
       plan: string
       status: 'active' | 'disabled'
     }) => request<AdminUser>('/users', { method: 'POST', body: JSON.stringify(input) }),
@@ -164,6 +165,7 @@ export const api = {
         name?: string
         email?: string
         password?: string
+        type?: 'user' | 'admin'
         plan?: string
         status?: 'active' | 'disabled'
       },
@@ -309,6 +311,11 @@ export const api = {
   plan: {
     resources: () => request<PlanResourceLabels>('/plan/resources'),
     access: () => request<PlanAccess>('/plan/access'),
+    expire: () =>
+      request<{ checked: number; downgraded: number; skippedAdmin: number; skippedManual: number }>(
+        '/plan/expire',
+        { method: 'POST' },
+      ),
   },
 
   exports: {

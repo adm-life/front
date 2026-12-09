@@ -43,13 +43,17 @@ ativo e botões de energia/excluir/editar.
 
 - Excluir com usuários: a API arquiva (`active:false`) e o front avisa.
 - `free` não tem botão de excluir.
+- **Verificar assinaturas**: executa `POST /plan/expire` e mostra quantas contas voltaram ao Free;
+  admins e liberações manuais são preservados.
 
 ### Usuários
 
-- “Novo usuário”: nome, e-mail, senha inicial, plano (planos cadastrados) e status.
-- Editar: nome, e-mail, senha opcional, plano e status.
+- “Novo usuário”: nome, e-mail, senha inicial, **tipo** (`Usuário comum`/`Administrador`), plano
+  (planos cadastrados) e status.
+- Editar: nome, e-mail, senha opcional, tipo, plano e status.
 - Seletor rápido de plano na linha.
-- Botão ativar/desativar; o próprio admin não pode se desativar.
+- Botão ativar/desativar; o próprio admin não pode se desativar nem remover o próprio tipo admin.
+- Admin não paga plano e tem todos os recursos liberados (backend faz o bypass).
 - Conta desativada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber 403.
 
 ## 3. Gate de recursos
@@ -58,26 +62,28 @@ Arquivos:
 
 - `src/hooks/usePlanAccess.ts`: `GET /plan/access` com cache de 60s.
 - `src/components/PlanGate.tsx`: `RequirePlanResource` e `PlanUpgradeGate`.
-- `src/components/AppShell.tsx`: cadeado (`Lock`) nos itens de menu bloqueados.
+- `src/components/AppShell.tsx`: cadeado (`Lock`) nos itens de menu bloqueados e badge
+  **Pagamento pendente** quando `access.expired`.
 - `src/App.tsx`: rotas envolvidas por `RequirePlanResource`.
 
 Enquanto o acesso carrega, a rota não bloqueia (evita piscar). A API sempre revalida o recurso.
-O gate mostra o rótulo do recurso, o plano atual e CTA para `/planos`.
+O gate mostra o rótulo do recurso, o plano atual e CTA para `/planos`. Se a assinatura paga
+venceu, `access.plan` vira `free` e os extras ficam bloqueados; a plataforma continua acessível.
 
 ## 4. Exportação
 
 - `src/pages/Export.tsx`: botões PDF/CSV, aviso de upgrade e lista do que entra.
-- `src/lib/exportAll.ts`: `assertCanExport(plan)` dentro da geração; PDF por seções e CSV único
-  com coluna `secao`.
+- `src/lib/exportAll.ts`: `assertCanExport(plan, allowed)` dentro da geração; PDF por seções e CSV
+  único com coluna `secao`.
 - `src/lib/export.ts`: exportações antigas (Excel/PDF do Painel e Lançamentos) também chamam a
-  verificação de plano.
-- Free: botões desabilitados; a API responde 403.
+  verificação de plano/recurso.
+- Free e plano pago vencido: botões desabilitados; a API responde 403. Admin exporta.
 
 ## 5. Cliente da API
 
 `src/lib/api.ts` adiciona:
 
-- `api.plan.resources()`, `api.plan.access()`
+- `api.plan.resources()`, `api.plan.access()`, `api.plan.expire()`
 - `api.catalog.createPlan/updatePlan/removePlan`
 - `api.users.create/update/setStatus`
 - `api.exports.capabilities/all`
@@ -85,14 +91,17 @@ O gate mostra o rótulo do recurso, o plano atual e CTA para `/planos`.
 
 ## 6. Tipos
 
-`src/types.ts`: `PlanResource`, `PlanResources`, `PlanResourceLabels`, `Plan.resources`,
-`PlanAccess`, `AdminUser.status`, `ExportCapabilities.resources`.
+`src/types.ts`: `UserType`, `User.type`, `PlanResource`, `PlanResources`, `PlanResourceLabels`,
+`Plan.resources`, `PlanAccess` (`billingPlan`, `isAdmin`, `expired`), `AdminUser.type/status`,
+`ExportCapabilities.resources`.
 
 ## 7. Verificação
 
 - Free: `/exportar` desabilitado, `/export/all` 403, recursos padrão liberados.
 - Admin desliga um recurso: menu com cadeado, rota com `PlanUpgradeGate`, API 403.
 - Admin cria/edita plano, altera recursos, ativa/desativa e exclui/arquiva.
-- Admin cria usuário, edita, desativa (login e token bloqueados), reativa e troca plano.
-- PDF/CSV gerados no Basic/Pro; Excel/PDF antigos também respeitam o plano.
+- Admin cria usuário, escolhe o tipo, edita, desativa (login e token bloqueados), reativa e troca plano.
+- Usuário `type=admin` não paga e acessa todos os recursos, mesmo em plano Free.
+- Assinatura vencida: badge “Pagamento pendente”, extras bloqueados, Free continua acessível.
+- PDF/CSV gerados no Basic/Pro/Admin; Excel/PDF antigos também respeitam o plano.
 - `tsc` e build sem erros.
