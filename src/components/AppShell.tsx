@@ -18,7 +18,6 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
   Sun,
   Target,
@@ -81,7 +80,6 @@ const groups: NavGroup[] = [
   {
     label: 'Kalisto',
     items: [
-      { to: '/loja', label: 'Loja', icon: ShoppingBag, resource: 'store' },
       { to: '/planos', label: 'Meu plano', icon: Sparkles },
       { to: '/exportar', label: 'Exportar dados', icon: Download, resource: 'exportData' },
     ],

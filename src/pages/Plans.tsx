@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Check, Clock, Mail, ShoppingBag, Sparkles, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { ORDER_STATUS_LABELS, ORDER_STATUS_TONES, normalizePlan, productTypeLabel } from '@/lib/catalog'
@@ -50,14 +49,7 @@ export function Plans() {
     <div className="space-y-5">
       <PageHeader
         title="Meu plano"
-        description="Veja o plano da sua conta, compare os planos disponíveis e acompanhe as compras feitas na loja."
-        actions={
-          <Link to="/loja">
-            <Button variant="secondary" size="md">
-              <ShoppingBag size={15} /> Ir para a loja
-            </Button>
-          </Link>
-        }
+        description="Veja o plano da sua conta, compare os planos disponíveis e acompanhe as suas compras."
       />
 
       {isLoading ? (
@@ -128,12 +120,7 @@ export function Plans() {
               <EmptyState
                 icon={<ShoppingBag size={22} />}
                 title="Nenhuma compra ainda"
-                description="Quando você solicitar um serviço na loja, o pedido aparece aqui com o status atualizado."
-                action={
-                  <Link to="/loja">
-                    <Button size="sm">Ver serviços</Button>
-                  </Link>
-                }
+                description="Quando você assinar um plano ou solicitar um serviço, o pedido aparece aqui com o status atualizado."
               />
             </Card>
           ) : (

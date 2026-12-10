@@ -23,7 +23,6 @@ const Projects = lazy(() => import('@/pages/Projects').then((module) => ({ defau
 const Library = lazy(() => import('@/pages/Library').then((module) => ({ default: module.Library })))
 const Videos = lazy(() => import('@/pages/Videos').then((module) => ({ default: module.Videos })))
 const Curatorship = lazy(() => import('@/pages/Curatorship').then((module) => ({ default: module.Curatorship })))
-const Store = lazy(() => import('@/pages/Store').then((module) => ({ default: module.Store })))
 const Plans = lazy(() => import('@/pages/Plans').then((module) => ({ default: module.Plans })))
 const Export = lazy(() => import('@/pages/Export').then((module) => ({ default: module.Export })))
 const Admin = lazy(() => import('@/pages/Admin').then((module) => ({ default: module.Admin })))
@@ -163,14 +162,7 @@ export default function App() {
                     </RequirePlanResource>
                   }
                 />
-                <Route
-                  path="loja"
-                  element={
-                    <RequirePlanResource resource="store">
-                      <Store />
-                    </RequirePlanResource>
-                  }
-                />
+                <Route path="loja" element={<Navigate to="/planos" replace />} />
                 <Route path="planos" element={<Plans />} />
                 <Route path="exportar" element={<Export />} />
                 <Route path="configuracoes" element={<Settings />} />

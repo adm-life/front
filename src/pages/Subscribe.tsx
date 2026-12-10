@@ -122,7 +122,7 @@ const FAQ = [
   },
   {
     q: 'Qual a diferença entre Basic e Pro?',
-    a: 'O Basic libera exportação completa, importação de extratos e cenários salvos. O Pro acrescenta um encontro trimestral de acompanhamento, curadoria de conteúdos e condições especiais em consultorias.',
+    a: 'O Basic acrescenta orçamentos com teto por categoria e exportação em PDF e CSV. O Pro libera tudo: metas, projetos, simuladores, projeções, biblioteca e vídeos.',
   },
   {
     q: 'Tenho 7 dias de garantia?',
@@ -357,7 +357,7 @@ export function Subscribe() {
 
           <p className="mt-10 flex items-center gap-2 text-sm text-ink-500">
             <FileUp size={15} className="text-brand-600" />
-            Já usa uma planilha? No Basic você importa o extrato e não digita tudo de novo.
+            Já usa planilha? No Basic você exporta tudo em PDF e CSV quando quiser.
           </p>
         </div>
       </section>
@@ -470,8 +470,8 @@ export function Subscribe() {
             O próximo mês pode ser o primeiro em que você sabe exatamente onde o dinheiro foi.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base text-brand-100">
-            Comece de graça hoje. Se quiser mais controle, o Basic libera exportação, importação de
-            extratos e cenários salvos por {formatCurrencyRaw(29.9)} por mês.
+            Comece de graça hoje. Se quiser orçamento com alerta e exportação dos seus dados, o Basic
+            sai por {formatCurrencyRaw(29.9)} por mês.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
