@@ -29,6 +29,7 @@ const Export = lazy(() => import('@/pages/Export').then((module) => ({ default: 
 const Admin = lazy(() => import('@/pages/Admin').then((module) => ({ default: module.Admin })))
 const Settings = lazy(() => import('@/pages/Settings').then((module) => ({ default: module.Settings })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((module) => ({ default: module.NotFound })))
+const Subscribe = lazy(() => import('@/pages/Subscribe').then((module) => ({ default: module.Subscribe })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -93,6 +94,7 @@ export default function App() {
             <Route path="/esqueci-senha" element={<ForgotPassword />} />
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/validate" element={<ValidateEmail />} />
+            <Route path="/assinar" element={<Subscribe />} />
 
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
