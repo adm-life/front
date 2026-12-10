@@ -43,6 +43,8 @@ interface NavItem {
   icon: LucideIcon
   end?: boolean
   resource?: PlanResource
+  /** Recurso ainda não liberado: aparece desativado, sem link. */
+  soon?: boolean
 }
 
 interface NavGroup {
@@ -71,8 +73,9 @@ const groups: NavGroup[] = [
     label: 'Qualidade de vida',
     items: [
       { to: '/projetos', label: 'Projetos', icon: KanbanSquare, resource: 'projects' },
-      { to: '/biblioteca', label: 'Biblioteca', icon: BookOpen, resource: 'library' },
-      { to: '/videos', label: 'Vídeos', icon: Youtube, resource: 'videos' },
+      // Liberados só depois da validação do MVP: aparecem desativados e sem link.
+      { to: '/biblioteca', label: 'Biblioteca', icon: BookOpen, soon: true },
+      { to: '/videos', label: 'Vídeos', icon: Youtube, soon: true },
     ],
   },
   {
@@ -131,28 +134,43 @@ export function AppShell() {
               {group.label}
             </p>
             <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-brand-100 text-brand-800'
-                        : 'text-ink-600 hover:bg-ink-300/20 hover:text-ink-900',
-                    )
-                  }
-                >
-                  <item.icon size={17} />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.resource && !canAccessResource(planAccess, item.resource) ? (
-                    <Lock size={12} className="text-ink-400" aria-label="Bloqueado no seu plano" />
-                  ) : null}
-                </NavLink>
-              ))}
+              {group.items.map((item) =>
+                item.soon ? (
+                  <div
+                    key={item.to}
+                    aria-disabled="true"
+                    title="Em breve"
+                    className="flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-ink-400"
+                  >
+                    <item.icon size={17} />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    <Badge tone="neutral" className="shrink-0">
+                      Em breve
+                    </Badge>
+                  </div>
+                ) : (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-brand-100 text-brand-800'
+                          : 'text-ink-600 hover:bg-ink-300/20 hover:text-ink-900',
+                      )
+                    }
+                  >
+                    <item.icon size={17} />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.resource && !canAccessResource(planAccess, item.resource) ? (
+                      <Lock size={12} className="text-ink-400" aria-label="Bloqueado no seu plano" />
+                    ) : null}
+                  </NavLink>
+                ),
+              )}
             </div>
           </div>
         ))}
