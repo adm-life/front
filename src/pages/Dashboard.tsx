@@ -62,9 +62,11 @@ export function Dashboard() {
     queryFn: api.categories.list,
   })
 
+  // Free não tem orçamentos: não dispara a chamada (a API responderia 403).
   const { data: budgets = [] } = useQuery({
     queryKey: ['budgets', month],
     queryFn: () => api.budgets.list(month),
+    enabled: planAccess ? planAccess.resources.budgets === true : false,
   })
 
   const range = useMemo(() => {

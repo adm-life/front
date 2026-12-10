@@ -164,7 +164,14 @@ export default function App() {
                 />
                 <Route path="loja" element={<Navigate to="/planos" replace />} />
                 <Route path="planos" element={<Plans />} />
-                <Route path="exportar" element={<Export />} />
+                <Route
+                  path="exportar"
+                  element={
+                    <RequirePlanResource resource="exportData">
+                      <Export />
+                    </RequirePlanResource>
+                  }
+                />
                 <Route path="configuracoes" element={<Settings />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="curadoria" element={<Curatorship />} />
