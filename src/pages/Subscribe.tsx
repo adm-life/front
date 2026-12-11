@@ -440,8 +440,8 @@ export function Subscribe() {
             </h2>
             <p className="mt-3 text-sm text-ink-600">
               Ficou algo de fora? Escreva para{' '}
-              <a className="font-semibold text-brand-700 underline-offset-2 hover:underline" href="mailto:contato@kalisto.com.br">
-                contato@kalisto.com.br
+              <a className="font-semibold text-brand-700 underline-offset-2 hover:underline" href="mailto:kalisto.com.br@gmail.com">
+                kalisto.com.br@gmail.com
               </a>
               .
             </p>
@@ -498,8 +498,8 @@ export function Subscribe() {
             <Link className="hover:text-ink-900" to="/cadastro">
               Criar conta
             </Link>
-            <a className="hover:text-ink-900" href="mailto:contato@kalisto.com.br">
-              contato@kalisto.com.br
+            <a className="hover:text-ink-900" href="mailto:kalisto.com.br@gmail.com">
+              kalisto.com.br@gmail.com
             </a>
           </div>
           <p className="text-xs text-ink-400">Kalisto · finanças pessoais sob controle</p>
