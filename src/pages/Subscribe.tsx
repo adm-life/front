@@ -18,13 +18,11 @@ import { Logo } from '@/components/Logo'
 import { formatCurrencyRaw } from '@/lib/format'
 
 /* ---------------------------------------------------------------------------
- * Checkout da Cakto.
- * Enquanto os links não existem, o botão abre um e-mail — nada quebra.
- * Troque pelas URLs dos produtos na Cakto quando estiverem criados.
+ * Checkout da Cakto (assinatura mensal).
  * ------------------------------------------------------------------------ */
 const CHECKOUT = {
-  basic: 'mailto:contato@kalisto.com.br?subject=Quero%20assinar%20o%20Kalisto%20Basic',
-  pro: 'mailto:contato@kalisto.com.br?subject=Quero%20assinar%20o%20Kalisto%20Pro',
+  basic: 'https://pay.cakto.com.br/sx7xe2n_1443178',
+  pro: 'https://pay.cakto.com.br/6hmz6hc_1443281',
 }
 
 const PAINS = [
