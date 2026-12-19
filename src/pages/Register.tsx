@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ExternalLink, MailCheck, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,19 +18,23 @@ export function Register() {
   const [resending, setResending] = useState(false)
   const [resendInfo, setResendInfo] = useState('')
   const [devUrl, setDevUrl] = useState<string | null>(null)
+  const [touched, setTouched] = useState<{ name?: boolean; email?: boolean; password?: boolean; confirm?: boolean }>({})
+
+  const fieldErrors = useMemo(() => {
+    const errors: Record<string, string> = {}
+    if (name.trim().length < 2) errors['name'] = 'Informe seu nome.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors['email'] = 'Informe um e-mail válido.'
+    if (password.length < 8) errors['password'] = 'A senha deve ter pelo menos 8 caracteres.'
+    if (confirm !== password) errors['confirm'] = 'As senhas não conferem.'
+    return errors
+  }, [name, email, password, confirm])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
+    setTouched({ name: true, email: true, password: true, confirm: true })
 
-    if (password.length < 8) {
-      setError('A senha deve ter pelo menos 8 caracteres.')
-      return
-    }
-    if (password !== confirm) {
-      setError('As senhas não conferem.')
-      return
-    }
+    if (Object.keys(fieldErrors).length > 0) return
 
     setLoading(true)
     try {
@@ -112,44 +116,51 @@ export function Register() {
       <h1 className="text-2xl font-semibold">Criar conta</h1>
       <p className="mt-1 text-sm text-ink-500">Leva menos de um minuto. Só e-mail e senha.</p>
 
-      <form className="mt-7 space-y-4" onSubmit={onSubmit}>
-        <Field label="Nome" htmlFor="name">
+      <form className="mt-7 space-y-4" onSubmit={onSubmit} noValidate>
+        <Field label="Nome" htmlFor="name" error={touched.name ? fieldErrors['name'] : undefined}>
           <Input
             id="name"
             autoComplete="name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            required
+            onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+            aria-invalid={Boolean(touched.name && fieldErrors['name'])}
           />
         </Field>
-        <Field label="E-mail" htmlFor="email">
+        <Field label="E-mail" htmlFor="email" error={touched.email ? fieldErrors['email'] : undefined}>
           <Input
             id="email"
             type="email"
             autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            required
+            onBlur={() => setTouched((current) => ({ ...current, email: true }))}
+            aria-invalid={Boolean(touched.email && fieldErrors['email'])}
           />
         </Field>
-        <Field label="Senha" htmlFor="password" hint="Mínimo de 8 caracteres.">
+        <Field
+          label="Senha"
+          htmlFor="password"
+          hint="Mínimo de 8 caracteres."
+          error={touched.password ? fieldErrors['password'] : undefined}
+        >
           <PasswordInput
             id="password"
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            minLength={8}
-            required
+            onBlur={() => setTouched((current) => ({ ...current, password: true }))}
+            aria-invalid={Boolean(touched.password && fieldErrors['password'])}
           />
         </Field>
-        <Field label="Confirmar senha" htmlFor="confirm">
+        <Field label="Confirmar senha" htmlFor="confirm" error={touched.confirm ? fieldErrors['confirm'] : undefined}>
           <PasswordInput
             id="confirm"
             autoComplete="new-password"
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
-            minLength={8}
-            required
+            onBlur={() => setTouched((current) => ({ ...current, confirm: true }))}
+            aria-invalid={Boolean(touched.confirm && fieldErrors['confirm'])}
           />
         </Field>
 

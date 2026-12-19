@@ -1,6 +1,14 @@
 import { cn } from '@/lib/utils'
 
-export function Logo({ className, showWordmark = true }: { className?: string; showWordmark?: boolean }) {
+export function Logo({
+  className,
+  showWordmark = true,
+  animated = false,
+}: {
+  className?: string
+  showWordmark?: boolean
+  animated?: boolean
+}) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
       <svg
@@ -17,20 +25,22 @@ export function Logo({ className, showWordmark = true }: { className?: string; s
           </linearGradient>
         </defs>
         <rect width="32" height="32" rx="10" fill="url(#kalisto-mark)" />
-        <ellipse
-          cx="16"
-          cy="16"
-          rx="11"
-          ry="5.2"
-          fill="none"
-          stroke="#e9c46a"
-          strokeWidth="1.3"
-          transform="rotate(-25 16 16)"
-          opacity="0.9"
-        />
+        <g className={animated ? 'orbit-spin' : undefined}>
+          <ellipse
+            cx="16"
+            cy="16"
+            rx="11"
+            ry="5.2"
+            fill="none"
+            stroke="#e9c46a"
+            strokeWidth="1.3"
+            transform="rotate(-25 16 16)"
+            opacity="0.9"
+          />
+          <circle cx="26" cy="11.4" r="1.8" fill="#e9c46a" />
+        </g>
         <circle cx="16" cy="16" r="5.4" fill="#ffffff" />
         <circle cx="17.8" cy="14.2" r="1.15" fill="#0e7c66" opacity="0.18" />
-        <circle cx="26" cy="11.4" r="1.8" fill="#e9c46a" />
       </svg>
       {showWordmark ? (
         <span className="font-display text-lg font-semibold tracking-tight text-ink-900">

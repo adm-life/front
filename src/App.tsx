@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppShell } from '@/components/AppShell'
+import { OrbitRing } from '@/components/Orbit'
 import { RequirePlanResource } from '@/components/PlanGate'
 import { useAuth } from '@/stores/auth'
 import { usePrivacy } from '@/stores/privacy'
@@ -29,6 +30,8 @@ const Admin = lazy(() => import('@/pages/Admin').then((module) => ({ default: mo
 const Settings = lazy(() => import('@/pages/Settings').then((module) => ({ default: module.Settings })))
 const NotFound = lazy(() => import('@/pages/NotFound').then((module) => ({ default: module.NotFound })))
 const Subscribe = lazy(() => import('@/pages/Subscribe').then((module) => ({ default: module.Subscribe })))
+const Privacy = lazy(() => import('@/pages/Privacy').then((module) => ({ default: module.Privacy })))
+const SharedGoal = lazy(() => import('@/pages/SharedGoal').then((module) => ({ default: module.SharedGoal })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,8 +42,8 @@ const queryClient = new QueryClient({
 function PageLoader() {
   return (
     <div className="grid min-h-[50vh] place-items-center">
-      <div className="flex items-center gap-2 text-sm text-ink-500">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+      <div className="flex flex-col items-center gap-2 text-sm text-ink-500">
+        <OrbitRing size={52} className="text-brand-600" />
         Carregando…
       </div>
     </div>
@@ -94,6 +97,8 @@ export default function App() {
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/validate" element={<ValidateEmail />} />
             <Route path="/assinar" element={<Subscribe />} />
+            <Route path="/privacidade" element={<Privacy />} />
+            <Route path="/meta/:token" element={<SharedGoal />} />
 
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>

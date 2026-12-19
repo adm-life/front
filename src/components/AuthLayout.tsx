@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, LineChart, PiggyBank, Sparkles } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CheckCircle2, LineChart, PiggyBank, ShieldCheck, Sparkles } from 'lucide-react'
 import { Logo } from '@/components/Logo'
+import { OrbitRing } from '@/components/Orbit'
 
 const highlights = [
   {
@@ -25,14 +27,22 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className="grid min-h-full lg:grid-cols-2">
       <div className="flex min-h-full flex-col bg-surface">
         <div className="flex items-center px-6 py-5">
-          <Logo />
+          <Logo animated />
         </div>
         <div className="flex flex-1 items-center justify-center px-6 pb-10">
           <div className="w-full max-w-sm">{children}</div>
         </div>
-        <p className="px-6 pb-6 text-center text-xs text-ink-400">
-          Seus extratos e relatórios são processados no navegador. A API guarda apenas os dados que você cadastra.
-        </p>
+        <div className="px-6 pb-6 text-center">
+          <Link
+            to="/privacidade"
+            className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800 hover:bg-brand-100"
+          >
+            <ShieldCheck size={13} /> Cálculos no seu navegador. Guardamos apenas os números que você cadastra.
+          </Link>
+          <p className="mt-2 text-[11px] text-ink-400">
+            Seus extratos e relatórios são processados no navegador. Nunca pedimos senha do banco.
+          </p>
+        </div>
       </div>
 
       <div className="relative hidden overflow-hidden bg-brand-800 p-10 text-white lg:flex lg:flex-col lg:justify-between">
@@ -42,6 +52,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           className="pointer-events-none absolute right-10 top-1/3 h-64 w-64 rounded-full border border-accent-300/20"
           aria-hidden="true"
         />
+        <OrbitRing size={150} className="pointer-events-none absolute -right-4 top-24 text-accent-300/70" label="Órbita Kalisto" />
 
         <div className="relative">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium">

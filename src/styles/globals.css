@@ -7,8 +7,9 @@
   --focus: #0e7c66;
 
   --ink-300: 203 213 225;
-  --ink-400: 148 163 184;
-  --ink-500: 100 116 139;
+  /* Texto secundário com contraste AA (>= 4,5:1 sobre superfície clara). */
+  --ink-400: 100 116 139;
+  --ink-500: 86 102 124;
   --ink-600: 71 85 105;
   --ink-700: 51 65 85;
   --ink-800: 30 41 59;
@@ -82,6 +83,40 @@
 }
 
 @layer utilities {
+  .orbit-spin {
+    animation: orbit-spin 7s linear infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  @keyframes orbit-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .orbit-celebrate {
+    animation: orbit-celebrate 700ms ease-out both;
+  }
+
+  @keyframes orbit-celebrate {
+    0% {
+      transform: scale(0.86);
+      filter: drop-shadow(0 0 0 rgb(233 196 106 / 0));
+    }
+    45% {
+      transform: scale(1.08);
+      filter: drop-shadow(0 0 10px rgb(233 196 106 / 0.8));
+    }
+    100% {
+      transform: scale(1);
+      filter: drop-shadow(0 0 0 rgb(233 196 106 / 0));
+    }
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--ink-300)) transparent;
@@ -225,4 +260,30 @@
 }
 .dark .shadow-float {
   box-shadow: 0 12px 40px -12px rgb(0 0 0 / 0.7);
+}
+
+/* Conforto de toque em telas sensíveis (WCAG 2.5.8 / 44px). */
+@media (pointer: coarse) {
+  button,
+  select,
+  input,
+  textarea {
+    min-height: 44px;
+  }
+}
+
+/* Respeita quem prefere menos movimento: sem giros, pulos ou transições longas. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .orbit-spin {
+    animation: none !important;
+  }
 }
