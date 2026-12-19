@@ -50,22 +50,24 @@ npm run preview
 
 | Rota | Tela |
 | --- | --- |
-| `/login`, `/cadastro` | Entrar / criar conta (cadastro exige confirmação de e-mail) |
+| `/login`, `/cadastro` | Entrar / criar conta (validação em linha; cadastro exige confirmação de e-mail) |
 | `/validate` | Ativa a conta pelo link de confirmação (válido por 30 min) |
 | `/esqueci-senha`, `/redefinir-senha` | Recuperação de senha |
-| `/` | Painel: saldo do mês, donut por categoria, evolução 6 meses, 50-30-20, alertas |
-| `/lancamentos` | CRUD, filtros, status, importação CSV, exportação |
-| `/orcamentos` | Tetos por categoria (mensal ou recorrente) com alertas 80%/100% |
-| `/metas` | Metas com aportes e prazo |
-| `/simuladores` | Financiamento PRICE/SAC, “vale a pena parcelar?” com Selic, “posso comprar?” com a sua sobra típica e “valor real” (parcelas + entrada + juros simples/compostos + taxas, com CET) |
-| `/projecoes` | “Quanto terei” e “quanto preciso”, com IPCA |
-| `/projetos` | Kanban de projetos pessoais vinculados a metas |
+| `/privacidade` | Página pública de privacidade (3 blocos), baixar dados e o que você guarda sobre mim |
+| `/meta/:token` | Acompanhamento público somente-leitura de uma meta compartilhada |
+| `/` | Painel: saldo herói, alertas e pendências primeiro, sua semana, semanas em órbita, mês que vem comprometido, fechamento com sobra → aporte, raio-x em PDF, categorias, 50-30-20, evolução 6 meses com rótulos diretos, onboarding e checklist |
+| `/lancamentos` | CRUD, filtros lembrados + chips, atalhos `/` e `n`, importação CSV/Excel com prévia de 5 linhas, parcelamento, exportação |
+| `/orcamentos` | Tetos por categoria com sugestão realista (média de 3 meses), marcos 80%/100%, alertas com ícone e texto |
+| `/metas` | Metas com aporte sugerido, reserva de emergência (3/6/12 meses), aportes, compartilhamento de progresso e “virar projeto” |
+| `/simuladores` | Financiamento PRICE/SAC (frase-resumo, copiar, compartilhar imagem 1080x1350, virar meta + projeto), “vale a pena parcelar?”, “posso comprar?” com semáforo de 3 estados e “valor real”; comparador de cenários A x B |
+| `/projecoes` | “Quanto terei” e “quanto preciso” com IPCA, hierarquia de números, ajuste de prazo, explicação Selic/juro real, salvar cenário e transformar em meta |
+| `/projetos` | Kanban em 4 colunas (Quero fazer, Planejando, Fazendo, Feito) com meta vinculada e percentual |
 | `/biblioteca` | Livros gratuitos/domínio público (links de PDF) |
 | `/videos` | Trilhas: Finanças, Saúde e bem-estar, Estilo e vestimenta |
 | `/loja` | Cursos, orientações, acompanhamentos e consultorias |
 | `/planos` | Plano atual, comparação de planos e histórico de compras |
-| `/exportar` | Exportação completa dos dados em PDF/CSV (Basic e Pro; Free vê os botões desabilitados) |
-| `/configuracoes` | Perfil, senha, categorias 50-30-20, dados públicos, exclusão de conta |
+| `/exportar` | Exportação completa em PDF/CSV, modelo de importação e planilha com painel e fórmulas (Basic e Pro) |
+| `/configuracoes` | Perfil, senha, categorias 50-30-20, rituais (sequência, resumo semanal, notificações PWA), privacidade, dados públicos, exclusão de conta |
 | `/curadoria` | Exclusivo para `admin`: gerencia livros e vídeos |
 | `/gestao` | Exclusivo para `admin`: administração de serviços, pedidos, usuários, planos, recursos e webhooks |
 
@@ -127,3 +129,8 @@ docs/            ADMINISTRACAO.md (ambiente admin, planos e recursos)
 - Selic/CDI vêm do BCB; IPCA é acumulado dos últimos 12 meses; câmbio da AwesomeAPI; feriados da
   BrasilAPI. Tudo com fallback manual quando a fonte está indisponível.
 - A biblioteca e as trilhas de vídeo são públicas para leitura; somente `admin` escreve.
+- Onboarding, diagnóstico, checklist e modo exemplo (dados fictícios marcados com `isDemo`, removíveis em um clique).
+- PWA: `public/sw.js` guarda apenas o app shell e arquivos estáticos; nenhuma resposta da API entra em cache. O botão “Instalar Kalisto” aparece quando o navegador oferece instalação. Notificações do navegador são opt-in (contas vencendo e teto em 80%), sem marketing.
+- Sequência leve “semanas em órbita”: privada por padrão, pausável e com congelamento de 1 semana; cálculo no `GET /users/me/streak`.
+- Cenários de simulação ficam no `localStorage` (`kalisto.scenarios.<userId>`) e alimentam o comparador A x B.
+- `prefers-reduced-motion` desliga giros, animações e transições longas; contraste do texto secundário e alvos de toque de 44 px no celular foram ajustados.

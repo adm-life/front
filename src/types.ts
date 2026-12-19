@@ -2,6 +2,12 @@ export type UserType = 'user' | 'admin'
 /** @deprecated use UserType */
 export type Role = UserType
 
+export interface OnboardingDiagnosis {
+  cardDebt: boolean | null
+  savingGoal: boolean | null
+  financing: boolean | null
+}
+
 export interface User {
   id: string
   name: string
@@ -12,6 +18,12 @@ export interface User {
   plan: string
   emailVerified?: boolean
   status?: 'active' | 'inactive' | 'blocked'
+  onboardingCompleted?: boolean
+  diagnosis?: OnboardingDiagnosis
+  streakPaused?: boolean
+  streakPrivate?: boolean
+  streakFreezeWeek?: string | null
+  weeklyEmailEnabled?: boolean
 }
 
 export interface AuthSession {
@@ -55,6 +67,14 @@ export interface Transaction {
   kind: TransactionKind
   status: TransactionStatus
   notes: string | null
+  /** Compra parcelada: agrupa as parcelas geradas. */
+  installmentGroupId?: string | null
+  installmentIndex?: number | null
+  installmentTotal?: number | null
+  /** Dados fictícios do modo exemplo. */
+  isDemo?: boolean
+  /** Presente só na resposta da criação de compra parcelada. */
+  installmentsCreated?: number
   createdAt: string
   updatedAt: string
 }
@@ -69,6 +89,8 @@ export interface TransactionInput {
   kind: TransactionKind
   status: TransactionStatus
   notes?: string | null
+  /** Quando > 1, o valor é o total da compra e a API gera as parcelas mensais. */
+  installments?: number
 }
 
 export interface Budget {
@@ -78,9 +100,12 @@ export interface Budget {
   categoryName: string
   month: string | null
   limitAmount: number
+  isDemo?: boolean
 }
 
 export type GoalStatus = 'active' | 'completed' | 'archived'
+
+export type GoalTemplate = 'emergency' | null
 
 export interface Goal {
   id: string
@@ -91,9 +116,106 @@ export interface Goal {
   savedAmount: number
   deadline: string | null
   status: GoalStatus
+  monthlyContribution?: number | null
+  expectedAnnualRate?: number | null
+  template?: GoalTemplate
+  emergencyMonths?: number | null
+  shareToken?: string | null
+  isDemo?: boolean
 }
 
-export type TaskStatus = 'todo' | 'doing' | 'done'
+export interface GoalInput {
+  title: string
+  description: string | null
+  targetAmount: number
+  savedAmount: number
+  deadline: string | null
+  status?: GoalStatus
+  monthlyContribution?: number | null
+  expectedAnnualRate?: number | null
+  template?: GoalTemplate
+  emergencyMonths?: number | null
+}
+
+export interface GoalContribution {
+  id: string
+  userId: string
+  goalId: string
+  amount: number
+  date: string
+  note: string | null
+  createdAt: string
+}
+
+export interface SharedGoal {
+  title: string
+  percent: number
+  savedAmount: number
+  status: GoalStatus
+  updatedAt: string
+}
+
+export interface StreakInfo {
+  weeks: string[]
+  current: number
+  best: number
+  activeThisWeek: boolean
+  frozenWeek: string | null
+  pauseUntil: string | null
+  paused: boolean
+  isPrivate: boolean
+}
+
+export interface WeeklySummary {
+  weekIncome: number
+  weekExpense: number
+  monthLabel: string
+  daysLeftInMonth: number
+  budgetAlert: { categoryName: string; percent: number; remaining: number } | null
+}
+
+export interface PrivacySummary {
+  user: {
+    name: string
+    email: string
+    plan: string
+    createdAt: string
+  }
+  counts: {
+    transactions: number
+    budgets: number
+    goals: number
+    goalContributions: number
+    projects: number
+    tasks: number
+    categories: number
+  }
+  stored: string[]
+  notStored: string[]
+}
+
+export interface DemoResult {
+  transactions: number
+  budgets: number
+  goals: number
+  projects: number
+  tasks: number
+}
+
+export interface Scenario {
+  id: string
+  name: string
+  type: 'financing' | 'installments' | 'buy' | 'value' | 'projection'
+  createdAt: string
+  monthly: number
+  total: number
+  interest: number
+  months: number
+  realFuture: number | null
+  note: string | null
+}
+
+export type TaskStatus = 'todo' | 'planned' | 'doing' | 'done'
 
 export interface Task {
   id: string
@@ -111,6 +233,7 @@ export interface Project {
   title: string
   description: string | null
   goalId: string | null
+  isDemo?: boolean
   tasks: Task[]
 }
 
@@ -281,6 +404,7 @@ export interface ExportBundle {
   transactions: Transaction[]
   budgets: Budget[]
   goals: Goal[]
+  goalContributions?: GoalContribution[]
   projects: Project[]
   orders: Order[]
   subscription: ExportSubscription | null

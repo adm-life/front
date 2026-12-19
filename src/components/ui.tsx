@@ -178,10 +178,12 @@ export function Switch({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean
   onChange: (checked: boolean) => void
   label: string
+  disabled?: boolean
 }) {
   return (
     <button
@@ -189,9 +191,10 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
+        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-55',
         checked ? 'bg-brand-600' : 'bg-ink-300',
       )}
     >
@@ -267,18 +270,30 @@ export function EmptyState({
   title,
   description,
   action,
+  secondaryAction,
 }: {
   icon?: ReactNode
   title: string
   description: string
   action?: ReactNode
+  secondaryAction?: ReactNode
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-ink-300 bg-surface/60 px-6 py-14 text-center">
-      {icon ? <div className="mb-3 text-brand-600">{icon}</div> : null}
+      {icon ? (
+        <div className="relative mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">
+          <span className="pointer-events-none absolute inset-0 rounded-2xl border border-accent-300/40" aria-hidden="true" />
+          {icon}
+        </div>
+      ) : null}
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-ink-500">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action || secondaryAction ? (
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          {action}
+          {secondaryAction}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -313,12 +328,15 @@ export function StatCard({
   hint,
   tone = 'neutral',
   icon,
+  highlight = false,
 }: {
   label: string
   value: string
   hint?: ReactNode
   tone?: 'neutral' | 'success' | 'danger' | 'warning' | 'brand'
   icon?: ReactNode
+  /** Destaque de hierarquia (números principais). */
+  highlight?: boolean
 }) {
   const tones: Record<string, string> = {
     neutral: 'bg-ink-300/25 text-ink-600',
@@ -329,12 +347,12 @@ export function StatCard({
   }
 
   return (
-    <Card className="p-4">
+    <Card className={cn('p-4', highlight && 'border-brand-300/70 bg-brand-50/30 p-5')}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</p>
         {icon ? <span className={cn('grid h-8 w-8 place-items-center rounded-lg', tones[tone])}>{icon}</span> : null}
       </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+      <p className={cn('mt-2 font-semibold tabular-nums', highlight ? 'text-3xl' : 'text-2xl')}>{value}</p>
       {hint ? <div className="mt-1 text-xs text-ink-500">{hint}</div> : null}
     </Card>
   )
@@ -344,10 +362,13 @@ export function Progress({
   value,
   tone = 'brand',
   className,
+  markers = false,
 }: {
   value: number
   tone?: 'brand' | 'warning' | 'danger' | 'accent'
   className?: string
+  /** Marcos visuais em 80% e 100%. */
+  markers?: boolean
 }) {
   const colors = {
     brand: 'bg-brand-600',
@@ -357,16 +378,22 @@ export function Progress({
   }
   return (
     <div
-      className={cn('h-1.5 w-full overflow-hidden rounded-full bg-ink-300/40', className)}
+      className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-ink-300/40', className)}
       role="progressbar"
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}
       aria-valuemax={100}
     >
       <div
-        className={cn('h-full rounded-full transition-all', colors[tone])}
+        className={cn('h-full rounded-full transition-all duration-300 ease-out', colors[tone])}
         style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
       />
+      {markers ? (
+        <>
+          <span className="pointer-events-none absolute inset-y-0 left-[80%] w-px bg-ink-900/30" aria-hidden="true" />
+          <span className="pointer-events-none absolute inset-y-0 left-full w-px -translate-x-px bg-ink-900/30" aria-hidden="true" />
+        </>
+      ) : null}
     </div>
   )
 }

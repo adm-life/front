@@ -431,6 +431,127 @@ export function purchaseDecision(input: PurchaseDecisionInput): PurchaseDecision
   return { installmentAmount, baseFree, share, monthsOfSaving, level, hasData }
 }
 
-export function monthlyRateForMonths(annualPercent: number, months: number): number {  const monthly = annualToMonthlyRate(annualPercent) / 100
+export function monthlyRateForMonths(annualPercent: number, months: number): number {
+  const monthly = annualToMonthlyRate(annualPercent) / 100
   return (Math.pow(1 + monthly, months) - 1) * 100
+}
+
+/**
+ * Aporte mensal necessário para chegar a um alvo em `months` meses,
+ * considerando o valor inicial e uma taxa anual composta.
+ */
+export function requiredMonthlyContribution(input: {
+  target: number
+  initial?: number
+  annualRatePercent: number
+  months: number
+}): number {
+  const months = Math.max(1, Math.round(input.months))
+  const initial = Math.max(0, input.initial ?? 0)
+  const monthlyRate = annualToMonthlyRate(input.annualRatePercent) / 100
+  const factor = Math.pow(1 + monthlyRate, months)
+  const futureInitial = initial * factor
+  const remaining = Math.max(0, input.target - futureInitial)
+  if (monthlyRate <= 0) return remaining / months
+  return (remaining * monthlyRate) / (factor - 1)
+}
+
+export interface CategoryAverage {
+  categoryId: string
+  name: string
+  average: number
+  total: number
+}
+
+/** Média mensal de gastos pagos por categoria nas competências informadas. */
+export function averageSpendByCategory(
+  transactions: Transaction[],
+  months: string[],
+): CategoryAverage[] {
+  const monthSet = new Set(months)
+  const monthCount = Math.max(1, months.length)
+  const totals = new Map<string, { name: string; total: number }>()
+
+  for (const transaction of transactions) {
+    if (transaction.type !== 'expense' || transaction.status !== 'paid') continue
+    if (!monthSet.has(transaction.date.slice(0, 7))) continue
+    const current = totals.get(transaction.categoryId)
+    totals.set(transaction.categoryId, {
+      name: transaction.categoryName,
+      total: (current?.total ?? 0) + transaction.amount,
+    })
+  }
+
+  return [...totals.entries()]
+    .map(([categoryId, item]) => ({
+      categoryId,
+      name: item.name,
+      total: item.total,
+      average: item.total / monthCount,
+    }))
+    .sort((a, b) => b.average - a.average)
+}
+
+/** Média mensal de despesas pagas nas competências informadas (0 sem histórico). */
+export function averageMonthlyExpense(transactions: Transaction[], months: string[]): number {
+  if (months.length === 0) return 0
+  const monthSet = new Set(months)
+  let total = 0
+  for (const transaction of transactions) {
+    if (transaction.type !== 'expense' || transaction.status !== 'paid') continue
+    if (monthSet.has(transaction.date.slice(0, 7))) total += transaction.amount
+  }
+  return total / months.length
+}
+
+export interface NextMonthCommitment {
+  fixed: number
+  installments: number
+  installmentCount: number
+  installmentGroups: number
+  lastInstallmentMonth: string | null
+  total: number
+}
+
+/** O que já está comprometido no mês seguinte (fixos + parcelas lançadas). */
+export function nextMonthCommitment(transactions: Transaction[], nextMonth: string): NextMonthCommitment {
+  let fixed = 0
+  let installments = 0
+  const groups = new Set<string>()
+  let installmentCount = 0
+  let lastInstallmentMonth: string | null = null
+
+  for (const transaction of transactions) {
+    if (transaction.type !== 'expense') continue
+    const txnMonth = transaction.date.slice(0, 7)
+    if (transaction.installmentGroupId && txnMonth >= nextMonth) {
+      if (!lastInstallmentMonth || txnMonth > lastInstallmentMonth) lastInstallmentMonth = txnMonth
+    }
+    if (txnMonth !== nextMonth) continue
+    if (transaction.installmentGroupId) {
+      installments += transaction.amount
+      groups.add(transaction.installmentGroupId)
+      installmentCount += 1
+    } else if (transaction.kind === 'fixed') {
+      fixed += transaction.amount
+    }
+  }
+
+  return {
+    fixed,
+    installments,
+    installmentCount,
+    installmentGroups: groups.size,
+    lastInstallmentMonth,
+    total: fixed + installments,
+  }
+}
+
+/** Chave da semana (segunda-feira, UTC) no formato YYYY-MM-DD. */
+export function weekKey(value: Date | string = new Date()): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  const day = date.getUTCDay()
+  const diff = (day + 6) % 7
+  const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - diff))
+  return monday.toISOString().slice(0, 10)
 }

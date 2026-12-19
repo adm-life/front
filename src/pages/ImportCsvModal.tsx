@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { FileSpreadsheet, Upload } from 'lucide-react'
+import { FileSpreadsheet, Lock, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { guessColumns, parseAmount, parseCsvDate, parseCsvFile, type ParsedCsv } from '@/lib/csv'
+import { guessColumns, parseAmount, parseCsvDate, parseSpreadsheetFile, type ParsedCsv } from '@/lib/csv'
 import { formatCurrency } from '@/lib/format'
 import type { Category, TransactionInput, TransactionType } from '@/types'
 import { Button, Field, Modal, Select } from '@/components/ui'
@@ -47,7 +47,7 @@ export function ImportCsvModal({
     if (!file) return
     setError('')
     try {
-      const result = await parseCsvFile(file)
+      const result = await parseSpreadsheetFile(file)
       const guessed = guessColumns(result.headers)
       setParsed(result)
       setFileName(file.name)
@@ -109,8 +109,8 @@ export function ImportCsvModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Importar extrato CSV"
-      description="O arquivo é lido no seu navegador. Nada é enviado até você confirmar."
+      title="Importar extrato CSV ou planilha"
+      description="O arquivo é lido no seu navegador antes de qualquer envio. Nada sai do seu computador até você confirmar."
       width="max-w-3xl"
       footer={
         <>
@@ -124,6 +124,12 @@ export function ImportCsvModal({
       }
     >
       <div className="space-y-4">
+        <ol className="grid grid-cols-3 gap-2 text-[11px] font-medium text-ink-500">
+          <li className={`rounded-lg px-2 py-1.5 ${!parsed ? 'bg-brand-50 text-brand-800' : 'bg-canvas'}`}>1. Escolha o arquivo</li>
+          <li className={`rounded-lg px-2 py-1.5 ${parsed ? 'bg-brand-50 text-brand-800' : 'bg-canvas'}`}>2. Confira as colunas</li>
+          <li className="rounded-lg bg-canvas px-2 py-1.5">3. Confirme a importação</li>
+        </ol>
+
         {!parsed ? (
           <div
             className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-ink-300 bg-canvas/60 px-6 py-10 text-center hover:border-brand-400"
@@ -135,12 +141,12 @@ export function ImportCsvModal({
             }}
           >
             <FileSpreadsheet size={28} className="text-brand-600" />
-            <p className="mt-2 text-sm font-medium">Clique ou arraste o CSV do seu banco</p>
-            <p className="mt-1 text-xs text-ink-500">Aceita separador por vírgula, ponto e vírgula ou tabulação.</p>
+            <p className="mt-2 text-sm font-medium">Clique ou arraste o CSV ou Excel do seu banco</p>
+            <p className="mt-1 text-xs text-ink-500">Aceita .csv (vírgula, ponto e vírgula ou tabulação) e .xlsx/.xls.</p>
             <input
               ref={inputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(event) => void handleFile(event.target.files?.[0])}
             />
@@ -217,10 +223,15 @@ export function ImportCsvModal({
             </div>
 
             <div>
-              <p className="mb-1.5 text-sm font-medium text-ink-800">Prévia dos lançamentos</p>
-              <div className="scrollbar-thin max-h-52 overflow-auto rounded-lg border border-ink-300/70">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-ink-800">Prévia das 5 primeiras linhas</p>
+                <p className="text-[11px] text-ink-500">
+                  {items.length} de {parsed.rows.length} linhas válidas
+                </p>
+              </div>
+              <div className="scrollbar-thin overflow-auto rounded-lg border border-ink-300/70">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-canvas text-ink-500">
+                  <thead className="bg-canvas text-ink-500">
                     <tr>
                       <th className="px-3 py-2 font-medium">Data</th>
                       <th className="px-3 py-2 font-medium">Descrição</th>
@@ -228,7 +239,7 @@ export function ImportCsvModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink-300/40">
-                    {items.slice(0, 30).map((item, index) => (
+                    {items.slice(0, 5).map((item, index) => (
                       <tr key={`${item.date}-${item.title}-${index}`}>
                         <td className="whitespace-nowrap px-3 py-1.5">{item.date.split('-').reverse().join('/')}</td>
                         <td className="max-w-[320px] truncate px-3 py-1.5">{item.title}</td>
@@ -239,7 +250,8 @@ export function ImportCsvModal({
                 </table>
               </div>
               <p className="mt-1 text-[11px] text-ink-500">
-                {items.length} de {parsed.rows.length} linhas válidas. Linhas sem data, valor ou descrição são ignoradas.
+                Conferiu? Ao confirmar, só os lançamentos válidos vão para a sua conta. Linhas sem data, valor ou descrição
+                são ignoradas.
               </p>
             </div>
           </>
@@ -247,9 +259,14 @@ export function ImportCsvModal({
 
         {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
 
-        <p className="flex items-center gap-1.5 text-[11px] text-ink-400">
-          <Upload size={12} /> O arquivo nunca é armazenado no servidor.
-        </p>
+        <div className="rounded-lg border border-brand-200 bg-brand-50/50 px-3 py-2 text-[11px] leading-relaxed text-brand-800">
+          <p className="flex items-center gap-1.5 font-medium">
+            <Lock size={12} /> O arquivo é lido no seu navegador antes de qualquer envio.
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-brand-800/80">
+            <Upload size={12} /> Nunca pedimos senha do banco nem acesso à sua conta. O arquivo não fica armazenado no servidor.
+          </p>
+        </div>
       </div>
     </Modal>
   )

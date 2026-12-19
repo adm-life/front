@@ -1,26 +1,38 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Bell,
   CalendarDays,
   Coins,
+  Download,
+  Flame,
   Landmark,
   Lock,
+  Mail,
   Palette,
   Pencil,
   Plus,
+  ShieldCheck,
+  Smartphone,
   Tag,
   Trash2,
   UserRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
-import { formatDate, formatPercent } from '@/lib/format'
-import { annualFromMonthlySeries } from '@/lib/finance'
+import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
+import { annualFromMonthlySeries, weekKey } from '@/lib/finance'
 import { planLabel } from '@/lib/catalog'
 import { useAuth } from '@/stores/auth'
+import {
+  notificationPermission,
+  notificationsSupported,
+  requestNotificationPermission,
+  useNotifications,
+} from '@/stores/notifications'
 import type { Bucket, Category, TransactionType } from '@/types'
 import {
   Avatar,
@@ -34,9 +46,12 @@ import {
   PasswordInput,
   Segmented,
   Select,
+  Switch,
 } from '@/components/ui'
+import { PrivacySeal } from '@/components/PrivacySeal'
 
-type Tab = 'profile' | 'security' | 'categories' | 'account'
+type Tab = 'profile' | 'security' | 'categories' | 'rituals' | 'account'
+const TABS: Tab[] = ['profile', 'security', 'categories', 'rituals', 'account']
 
 const BUCKET_LABELS: Record<Bucket, string> = {
   needs: 'Necessidades (50%)',
@@ -47,8 +62,84 @@ const BUCKET_LABELS: Record<Bucket, string> = {
 export function Settings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [searchParams] = useSearchParams()
   const { user, updateUser, logout } = useAuth()
-  const [tab, setTab] = useState<Tab>('profile')
+  const requestedTab = searchParams.get('tab')
+  const [tab, setTab] = useState<Tab>(
+    requestedTab && TABS.includes(requestedTab as Tab) ? (requestedTab as Tab) : 'profile',
+  )
+  const notifications = useNotifications()
+  const [permission, setPermission] = useState(() => notificationPermission())
+  const [downloading, setDownloading] = useState(false)
+
+  const { data: weeklyPreview } = useQuery({
+    queryKey: ['notifications', 'weekly-summary'],
+    queryFn: api.notifications.weeklySummary,
+    enabled: Boolean(user) && tab === 'rituals',
+    retry: 0,
+  })
+
+  const preferencesMutation = useMutation({
+    mutationFn: api.users.updatePreferences,
+    onSuccess: (updated) => {
+      updateUser(updated)
+      toast.success('Preferências atualizadas.')
+      void queryClient.invalidateQueries({ queryKey: ['users', 'streak'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const sendWeeklyMutation = useMutation({
+    mutationFn: api.notifications.sendWeeklySummary,
+    onSuccess: (result) => {
+      if (result.delivered) toast.success('Resumo semanal enviado para o seu e-mail.')
+      else toast.success('Resumo pronto! Sem provedor de e-mail em desenvolvimento, o envio não sai — em produção ele chega no seu e-mail.')
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const currentWeek = weekKey(new Date())
+
+  async function toggleBrowserNotifications() {
+    if (notifications.enabled) {
+      notifications.setEnabled(false)
+      toast.success('Notificações do navegador desligadas.')
+      return
+    }
+    if (!notificationsSupported()) {
+      toast.error('Este navegador não tem suporte a notificações.')
+      return
+    }
+    const result = await requestNotificationPermission()
+    setPermission(result)
+    if (result === 'granted') {
+      notifications.setEnabled(true)
+      toast.success('Notificações ativadas: só lembretes de contas e tetos, sem marketing.')
+    } else if (result === 'denied') {
+      toast.error('O navegador bloqueou as notificações. Libere nas configurações do site.')
+    }
+  }
+
+  async function downloadMyData() {
+    setDownloading(true)
+    try {
+      const bundle = await api.users.myData()
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `kalisto-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Cópia dos seus dados baixada em JSON.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível baixar seus dados agora.')
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const [name, setName] = useState(user?.name ?? '')
   const [profileError, setProfileError] = useState('')
@@ -210,12 +301,14 @@ export function Settings() {
           </div>
         </div>
         <Segmented
+          className="flex-wrap"
           value={tab}
           onChange={setTab}
           options={[
             { value: 'profile', label: 'Perfil' },
             { value: 'security', label: 'Segurança' },
             { value: 'categories', label: 'Categorias' },
+            { value: 'rituals', label: 'Rituais' },
             { value: 'account', label: 'Conta' },
           ]}
         />
@@ -267,6 +360,19 @@ export function Settings() {
                 antes de qualquer envio.
               </li>
             </ul>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void downloadMyData()} disabled={downloading}>
+                <Download size={14} /> {downloading ? 'Preparando…' : 'Baixar meus dados'}
+              </Button>
+              <Link to="/privacidade">
+                <Button variant="ghost" size="sm">
+                  <ShieldCheck size={14} /> Página de privacidade
+                </Button>
+              </Link>
+              <Button variant="ghost" size="sm" onClick={() => setTab('account')}>
+                <Trash2 size={14} /> Apagar meus dados
+              </Button>
+            </div>
           </Card>
         </div>
       ) : null}
@@ -394,8 +500,190 @@ export function Settings() {
         </div>
       ) : null}
 
+      {tab === 'rituals' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="p-5">
+            <div className="flex items-center gap-2">
+              <Flame size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">Semanas em órbita</h2>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-500">
+              Uma sequência leve de semanas em que você registrou algo. Sem cobrança diária, sem punição por ausência e
+              privada por padrão.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-ink-300/70 px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium text-ink-800">Manter privada</p>
+                  <p className="text-xs text-ink-500">O padrão é privado: a sequência não aparece para ninguém além de você.</p>
+                </div>
+                <Switch
+                  checked={user?.streakPrivate !== false}
+                  onChange={(checked) => preferencesMutation.mutate({ streakPrivate: checked })}
+                  disabled={preferencesMutation.isPending}
+                  label="Manter sequência privada"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-ink-300/70 px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium text-ink-800">Pausar sequência</p>
+                  <p className="text-xs text-ink-500">Esconde a sequência do painel sem perder o histórico.</p>
+                </div>
+                <Switch
+                  checked={user?.streakPaused === true}
+                  onChange={(checked) => preferencesMutation.mutate({ streakPaused: checked })}
+                  disabled={preferencesMutation.isPending}
+                  label="Pausar sequência"
+                />
+              </div>
+              <div className="rounded-lg border border-ink-300/70 px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-ink-800">Congelar 1 semana</p>
+                    <p className="text-xs text-ink-500">
+                      {user?.streakFreezeWeek
+                        ? `Semana congelada: ${user.streakFreezeWeek}`
+                        : 'Cobre uma semana sem registro sem quebrar a sequência.'}
+                    </p>
+                  </div>
+                  {user?.streakFreezeWeek ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => preferencesMutation.mutate({ streakFreezeWeek: null })}
+                      disabled={preferencesMutation.isPending}
+                    >
+                      Remover congelamento
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => preferencesMutation.mutate({ streakFreezeWeek: currentWeek })}
+                      disabled={preferencesMutation.isPending}
+                    >
+                      Congelar esta semana
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center gap-2">
+              <Mail size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">Resumo semanal por e-mail</h2>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-500">
+              Um e-mail curto e explicado: quanto entrou e saiu na semana, o orçamento mais apertado e quantos dias faltam
+              para o fim do mês. Sem marketing.
+            </p>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-ink-300/70 px-3 py-2.5">
+              <div>
+                <p className="text-sm font-medium text-ink-800">Receber resumo semanal</p>
+                <p className="text-xs text-ink-500">Enviado para {user?.email}.</p>
+              </div>
+              <Switch
+                checked={user?.weeklyEmailEnabled === true}
+                onChange={(checked) => preferencesMutation.mutate({ weeklyEmailEnabled: checked })}
+                disabled={preferencesMutation.isPending}
+                label="Receber resumo semanal por e-mail"
+              />
+            </div>
+            {weeklyPreview ? (
+              <div className="mt-3 rounded-lg bg-canvas p-3 text-xs leading-relaxed text-ink-600">
+                <p className="font-semibold text-ink-800">Prévia de agora</p>
+                <p className="mt-1">
+                  Entrou <strong>{formatCurrency(weeklyPreview.weekIncome)}</strong> e saiu{' '}
+                  <strong>{formatCurrency(weeklyPreview.weekExpense)}</strong> nesta semana.
+                </p>
+                <p>
+                  {weeklyPreview.budgetAlert
+                    ? `${weeklyPreview.budgetAlert.categoryName} está em ${weeklyPreview.budgetAlert.percent.toFixed(0)}% do teto (restam ${formatCurrency(weeklyPreview.budgetAlert.remaining)}).`
+                    : 'Nenhum teto em risco.'}{' '}
+                  {weeklyPreview.daysLeftInMonth === 0
+                    ? 'Hoje é o último dia do mês.'
+                    : `Faltam ${weeklyPreview.daysLeftInMonth} dia(s) de ${weeklyPreview.monthLabel}.`}
+                </p>
+              </div>
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={() => sendWeeklyMutation.mutate()}
+              disabled={sendWeeklyMutation.isPending}
+            >
+              <Mail size={14} /> {sendWeeklyMutation.isPending ? 'Enviando…' : 'Enviar resumo agora'}
+            </Button>
+          </Card>
+
+          <Card className="p-5 lg:col-span-2">
+            <div className="flex items-center gap-2">
+              <Bell size={18} className="text-brand-600" />
+              <h2 className="text-base font-semibold">Notificações no navegador (PWA)</h2>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-500">
+              Instale o Kalisto pelo botão “Instalar Kalisto” no topo quando o navegador oferecer. As notificações são
+              opt-in e cobrem só contas vencendo e tetos em 80% — nada de marketing por padrão. O conteúdo não mostra
+              valores na tela de bloqueio.
+            </p>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-ink-300/70 px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium text-ink-800">Ativar notificações</p>
+                  <p className="text-xs text-ink-500">
+                    {permission === 'unsupported'
+                      ? 'Sem suporte neste navegador.'
+                      : permission === 'denied'
+                        ? 'Bloqueadas nas configurações do navegador.'
+                        : permission === 'granted'
+                          ? 'Permissão concedida.'
+                          : 'O navegador pedirá permissão.'}
+                  </p>
+                </div>
+                <Switch checked={notifications.enabled} onChange={() => void toggleBrowserNotifications()} label="Ativar notificações" />
+              </div>
+              <div className={`rounded-lg border border-ink-300/70 px-3 py-2.5 ${!notifications.enabled ? 'opacity-60' : ''}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-ink-800">Contas vencendo</p>
+                    <p className="text-xs text-ink-500">Aviso 1 dia antes e no dia.</p>
+                  </div>
+                  <Switch
+                    checked={notifications.dueReminders}
+                    onChange={notifications.setDueReminders}
+                    label="Lembretes de contas vencendo"
+                  />
+                </div>
+              </div>
+              <div className={`rounded-lg border border-ink-300/70 px-3 py-2.5 ${!notifications.enabled ? 'opacity-60' : ''}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-ink-800">Teto em 80%</p>
+                    <p className="text-xs text-ink-500">Avisa antes de estourar e quando estoura.</p>
+                  </div>
+                  <Switch
+                    checked={notifications.budgetAlerts}
+                    onChange={notifications.setBudgetAlerts}
+                    label="Alertas de orçamento"
+                  />
+                </div>
+              </div>
+            </div>
+            {notificationsSupported() && permission !== 'granted' ? (
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-500">
+                <Smartphone size={12} /> Você pode instalar o app mesmo sem ativar as notificações.
+              </p>
+            ) : null}
+          </Card>
+        </div>
+      ) : null}
+
       {tab === 'account' ? (
         <div className="space-y-4">
+          <PrivacySeal variant="full" />
           <Card className="p-5">
             <div className="flex items-center gap-2">
               <Landmark size={18} className="text-brand-600" />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
@@ -18,6 +18,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   Target,
@@ -35,6 +36,12 @@ import { usePlanAccess } from '@/hooks/usePlanAccess'
 import type { PlanResource } from '@/types'
 import { Avatar, Badge, Button } from '@/components/ui'
 import { Logo } from '@/components/Logo'
+import { useNotificationManager } from '@/hooks/useNotificationManager'
+
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 
 interface NavItem {
   to: string
@@ -89,12 +96,57 @@ const groups: NavGroup[] = [
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const { user, logout } = useAuth()
   const { theme, toggle: toggleTheme } = useTheme()
   const { hidden, toggle: toggleHidden } = usePrivacy()
   const { data: planAccess } = usePlanAccess()
   const navigate = useNavigate()
   const location = useLocation()
+
+  useNotificationManager()
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as InstallPromptEvent)
+    }
+    const installed = () => setInstallPrompt(null)
+    window.addEventListener('beforeinstallprompt', handler)
+    window.addEventListener('appinstalled', installed)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler)
+      window.removeEventListener('appinstalled', installed)
+    }
+  }, [])
+
+  // Atalho "n": abre um novo lançamento quando o foco não está num campo.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'n' && event.key !== 'N') return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return
+      event.preventDefault()
+      navigate('/lancamentos?novo=1')
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [navigate])
+
+  async function handleInstall() {
+    if (!installPrompt) return
+    const promptEvent = installPrompt
+    // O evento só pode ser usado uma vez; limpa em qualquer escolha ou erro.
+    setInstallPrompt(null)
+    try {
+      await promptEvent.prompt()
+      await promptEvent.userChoice.catch(() => null)
+    } catch {
+      // Se o navegador recusar o prompt, o botão some até um novo beforeinstallprompt.
+    }
+  }
 
   const adminGroup: NavGroup | null =
     (user?.type ?? user?.role) === 'admin'
@@ -192,12 +244,19 @@ export function AppShell() {
       </nav>
 
       <div className="border-t border-ink-300/70 p-3">
-        <div className="rounded-lg bg-brand-50 p-3">
-          <p className="text-[11px] font-semibold text-brand-800">Cálculos no seu navegador</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-brand-800/75">
-            Simulações, gráficos e arquivos são gerados localmente. Guardamos apenas os dados brutos.
+        <NavLink
+          to="/privacidade"
+          onClick={() => setMobileOpen(false)}
+          className="block rounded-lg bg-brand-50 p-3 transition-colors hover:bg-brand-100"
+        >
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
+            <ShieldCheck size={12} /> Cálculos no seu navegador
           </p>
-        </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-brand-800/75">
+            Simulações, gráficos e arquivos são gerados localmente. Guardamos apenas os números que você cadastra.
+          </p>
+          <p className="mt-1.5 text-[11px] font-semibold text-brand-700">Ver privacidade →</p>
+        </NavLink>
       </div>
     </div>
   )
@@ -290,6 +349,18 @@ export function AppShell() {
               </span>
             </button>
 
+            {installPrompt ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="hidden md:inline-flex"
+                onClick={() => void handleInstall()}
+                title="Instalar o Kalisto como app no navegador"
+              >
+                <Smartphone size={14} /> Instalar Kalisto
+              </Button>
+            ) : null}
+
             <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/lancamentos?novo=1')}>
               <Plus size={15} /> Novo lançamento
             </Button>
@@ -351,6 +422,12 @@ export function AppShell() {
             <Outlet />
           </div>
         </main>
+        <footer className="border-t border-ink-300/50 px-4 py-3 text-center text-[11px] text-ink-400">
+          Cálculos no seu navegador. Guardamos apenas os números que você cadastra.{' '}
+          <NavLink to="/privacidade" className="font-medium text-brand-700 underline">
+            Privacidade
+          </NavLink>
+        </footer>
       </div>
     </div>
   )

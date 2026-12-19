@@ -6,19 +6,26 @@ import type {
   Budget,
   Category,
   CurrencyQuote,
+  DemoResult,
   ExportBundle,
   ExportCapabilities,
   Goal,
+  GoalContribution,
+  GoalInput,
   Holiday,
+  OnboardingDiagnosis,
   Order,
   OrderStatus,
   Plan,
   PlanAccess,
   PlanResourceLabels,
+  PrivacySummary,
   Product,
   ProductType,
   Project,
   RegisterResult,
+  SharedGoal,
+  StreakInfo,
   Task,
   TaskStatus,
   Transaction,
@@ -27,6 +34,7 @@ import type {
   User,
   Video,
   WebhookEvent,
+  WeeklySummary,
 } from '@/types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
@@ -165,6 +173,19 @@ export const api = {
         body: JSON.stringify(input),
       }),
     deleteMe: () => request<{ message: string }>('/users/me', { method: 'DELETE' }),
+    updateOnboarding: (input: { completed?: boolean; diagnosis?: Partial<OnboardingDiagnosis> }) =>
+      request<User>('/users/me/onboarding', { method: 'PUT', body: JSON.stringify(input) }),
+    updatePreferences: (input: {
+      streakPaused?: boolean
+      streakPrivate?: boolean
+      streakFreezeWeek?: string | null
+      weeklyEmailEnabled?: boolean
+    }) => request<User>('/users/me/preferences', { method: 'PUT', body: JSON.stringify(input) }),
+    streak: () => request<StreakInfo>('/users/me/streak'),
+    privacy: () => request<PrivacySummary>('/users/me/privacy'),
+    myData: () => request<ExportBundle>('/users/me/data'),
+    addDemo: () => request<DemoResult>('/users/me/demo', { method: 'POST' }),
+    clearDemo: () => request<{ message: string }>('/users/me/demo', { method: 'DELETE' }),
     list: () => request<AdminUser[]>('/users'),
     create: (input: {
       name: string
@@ -217,7 +238,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
-    remove: (id: string) => request<{ message: string }>(`/transactions/${id}`, { method: 'DELETE' }),
+    remove: (id: string, removeGroup = false) =>
+      request<{ message: string }>(`/transactions/${id}${removeGroup ? '?group=1' : ''}`, {
+        method: 'DELETE',
+      }),
     importBatch: (items: TransactionInput[]) =>
       request<{ created: number; skipped: number[] }>('/transactions/batch', {
         method: 'POST',
@@ -236,11 +260,33 @@ export const api = {
 
   goals: {
     list: () => request<Goal[]>('/goals'),
-    create: (input: Omit<Goal, 'id' | 'userId'>) =>
+    create: (input: GoalInput) =>
       request<Goal>('/goals', { method: 'POST', body: JSON.stringify(input) }),
-    update: (id: string, input: Omit<Goal, 'id' | 'userId'>) =>
+    update: (id: string, input: GoalInput) =>
       request<Goal>(`/goals/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
     remove: (id: string) => request<{ message: string }>(`/goals/${id}`, { method: 'DELETE' }),
+    addContribution: (id: string, input: { amount: number; date?: string; note?: string | null }) =>
+      request<{ goal: Goal; contribution: GoalContribution }>(`/goals/${id}/contributions`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    contributions: (id: string) => request<GoalContribution[]>(`/goals/${id}/contributions`),
+    share: (id: string) =>
+      request<{ shareToken: string; path: string }>(`/goals/${id}/share`, { method: 'POST' }),
+    unshare: (id: string) =>
+      request<{ message: string }>(`/goals/${id}/share`, { method: 'DELETE' }),
+  },
+
+  shared: {
+    goal: (token: string) => request<SharedGoal>(`/shared/goals/${encodeURIComponent(token)}`),
+  },
+
+  notifications: {
+    weeklySummary: () => request<WeeklySummary>('/notifications/weekly-summary'),
+    sendWeeklySummary: () =>
+      request<{ delivered: boolean; summary: WeeklySummary }>('/notifications/weekly-summary', {
+        method: 'POST',
+      }),
   },
 
   projects: {
